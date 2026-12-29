@@ -41,7 +41,14 @@ test("every kit here as a submodule is on the page, and every kit on the page is
   assert.deepEqual(kits.map(({ name }) => name).sort(), here);
 });
 
-test("the pinned commit of assets-only has every picture, and no picture there is left over", (t) => {
+test("every picture has a clip of the same name over it, which waits for the page's own script", () => {
+  const stills = pictures.filter((it) => it.endsWith(".webp"));
+  assert.deepEqual(pictures.filter((it) => it.endsWith(".mp4")).sort(), stills.map((it) => it.replace(".webp", ".mp4")).sort());
+  for (const [clip] of page.matchAll(/<video[^>]*>/g)) assert.match(clip, / muted loop playsinline preload="none" tabindex="-1" aria-hidden="true">$/);
+  assert.match(page, /<button class="motion" type="button" hidden>/);
+});
+
+test("the pinned commit of assets-only has every picture and clip, and none there is left over", (t) => {
   let there;
   try {
     there = execFileSync("git", ["ls-tree", "--name-only", read("assets-only.lock").trim(), "pictures/"], { cwd: root, stdio: ["ignore", "pipe", "ignore"] }).toString().split("\n").filter(Boolean);
