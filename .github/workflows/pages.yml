@@ -1,0 +1,72 @@
+name: Pages
+
+# Builds and checks the page of all kits, and publishes it from main. The kits' own code, here as submodules, is not fetched.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      index_sha: ${{ steps.site.outputs.index_sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Build the page
+        id: site
+        run: |
+          node tools/site.mjs site
+          echo "index_sha=$(sha256sum site/index.html | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+      - name: Check it
+        run: |
+          node tools/pages/take.mjs --check
+          node --test tests/*.test.mjs
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: site
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+      - name: Look at the live page
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+          INDEX_SHA: ${{ needs.build.outputs.index_sha }}
+        run: |
+          for attempt in {1..12}; do
+            if curl -fsSL --max-time 15 "${PAGE_URL%/}/?rev=$GITHUB_SHA" -o index.html &&
+               echo "$INDEX_SHA  index.html" | sha256sum --check; then
+              exit 0
+            fi
+            sleep 5
+          done
+          exit 1
