@@ -62,7 +62,19 @@ still holds.
 `node tools/site.mjs site` builds https://tonyxtyan.github.io/PhysicsKits/ into the folder `site/`, and `node --test tests/*.test.mjs` checks it. A push
 to `main` publishes it. The list of labs and the look come from `tools/pages/`, which all the kits share: they are taken from the branch
 [`labs-shared`](https://github.com/TonyXTYan/TonyXTYan.github.io/tree/labs-shared/pages) at one commit, and nothing in that folder is changed here.
-`node tools/pages/take.mjs CHECKOUT COMMIT` takes a newer one. A new lab goes into `pages/labs.json` on that branch first. The pictures are on
-the branch `assets-only`, at the commit that `assets-only.lock` names.
+`node tools/pages/take.mjs CHECKOUT COMMIT` takes a newer one. A new lab goes into `pages/labs.json` on that branch first. The pictures and
+clips are on the branch [`assets-only`](https://github.com/TonyXTYan/PhysicsKits/tree/assets-only), at the commit that `assets-only.lock` names, so
+that `main` stays small. Each lab has a clip, 640 by 400 at 30 frames a second with no sound, and a still of the same name, or two of each that end in `-dark` and `-light`. To add or change them:
+
+```sh
+git fetch origin assets-only
+git worktree add -B assets-only ../physicskits-assets origin/assets-only
+cp KIT-LAB.mp4 KIT-LAB.webp ../physicskits-assets/pictures/
+git -C ../physicskits-assets add pictures && git -C ../physicskits-assets commit -m "A new clip of LAB"
+git -C ../physicskits-assets push origin assets-only
+git -C ../physicskits-assets rev-parse HEAD > assets-only.lock
+```
+
+Then commit the lock. Only ever add commits to `assets-only`: older versions of the page still need theirs.
 
 This repository is under the [MIT licence](LICENSE). Each kit has its own licence file.

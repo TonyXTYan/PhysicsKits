@@ -1,10 +1,10 @@
 // Builds the site of the hub: one page with every lab of every kit, https://tonyxtyan.github.io/PhysicsKits/
 //
-//     node tools/site.mjs OUT      writes OUT/index.html and the pictures beside it
+//     node tools/site.mjs OUT      writes OUT/index.html, and the pictures and clips beside it
 //
 // The kits and their labs are in tools/pages/, which are the pages that the kits share: `node tools/pages/take.mjs CHECKOUT COMMIT`
-// takes a newer commit of the branch labs-shared of TonyXTYan.github.io. The pictures are on this repository's branch assets-only, at the
-// commit that assets-only.lock names.
+// takes a newer commit of the branch labs-shared of TonyXTYan.github.io. The pictures and clips are on this repository's branch assets-only,
+// at the commit that assets-only.lock names.
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -38,7 +38,7 @@ const checked = (kit) => (kit.checks ? `<p class="checked">${and(kit.checks.map(
 
 const picture = (kit, name) => {
   const file = `pictures/${kit.toLowerCase()}-${name}`;
-  const img = (end, when) => `<img${when} src="${file}${end}.webp" width="480" height="300" alt="" loading="lazy" decoding="async">`;
+  const img = (end, when) => `<img${when} src="${file}${end}.webp" width="480" height="300" alt="" loading="lazy" decoding="async"><video${when} src="${file}${end}.mp4" width="640" height="400" muted loop playsinline preload="none" tabindex="-1" aria-hidden="true"></video>`;
   return `<span class="picture">${TWO.includes(`${kit}/${name}`) ? img("-dark", ' class="when-dark"') + img("-light", ' class="when-light"') : img("", "")}</span>`;
 };
 const row = (kit) => `<section class="kit" data-kit="${kit.name}" aria-labelledby="${kit.name}">
@@ -63,6 +63,7 @@ const STYLE = `
 /* --- the kits, a row for each --- */
 .bar { align-items: center; }
 .bar .find { padding-block: 6px; }
+.motion { justify-self: end; min-height: 34px; padding: 0 12px; font-size: 14px; }
 .kit { display: grid; grid-template-columns: minmax(230px, 300px) minmax(0, 1fr); gap: 16px 40px; align-items: center; max-width: 1500px; margin: 0 auto; padding: 24px var(--gutter); border-top: 1px solid var(--line); }
 .kit:first-of-type { border-top: 0; }
 .kit h2 { font-size: 1.7rem; }
@@ -96,7 +97,9 @@ const STYLE = `
   .kit { grid-template-columns: minmax(0, 1fr); padding-block: 22px; }
   .kit ul { gap: 14px; }
 }
+@media (pointer: coarse) { .motion { min-height: 44px; } }
 @media (max-width: 640px) {
+  .motion { justify-self: start; }
   /* Three of the four stand in one row, so that all the kits are soon seen. */
   .kit ul { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
   .kit li:nth-child(4) { display: none; }
@@ -162,6 +165,40 @@ function finder() {
   show();
 }
 
+/** Runs in the page: a clip is fetched and plays only while it is on screen, over a still of itself that stays where a browser will not play it.
+ * Someone who asked their system for less motion gets the stills. The button is for everyone else, or to change that. */
+function mover() {
+  const button = document.querySelector(".motion");
+  const clips = [...document.querySelectorAll(".kit video")];
+  const seen = new Set();
+  const less = matchMedia("(prefers-reduced-motion: reduce)");
+  let moving = !less.matches;
+  const follow = (clip) => {
+    if (moving && seen.has(clip)) clip.play().catch(() => {});
+    else clip.pause();
+  };
+  const show = () => { button.textContent = moving ? "Pause the pictures" : "Play the pictures"; };
+  const watch = new IntersectionObserver((entries) => { // the clip for the other colours is not on the screen either
+    for (const { target, isIntersecting } of entries) {
+      seen[isIntersecting ? "add" : "delete"](target);
+      follow(target);
+    }
+  });
+  for (const clip of clips) {
+    clip.addEventListener("playing", () => clip.classList.add("on"), { once: true });
+    watch.observe(clip);
+  }
+  const turn = () => {
+    moving = !moving;
+    clips.forEach(follow);
+    show();
+  };
+  button.addEventListener("click", turn);
+  less.addEventListener("change", () => { if (less.matches && moving) turn(); });
+  show();
+  button.hidden = false;
+}
+
 export const page = `<!doctype html>
 <!-- tools/site.mjs in https://github.com/TonyXTYan/PhysicsKits writes this page. Change it there. -->
 <html lang="en-AU" data-kit="PhysicsKits">
@@ -185,6 +222,7 @@ ${STYLE}
 <header class="top">
 <h1>Physics Kits</h1>
 <p>${safe(ABOUT)}</p>
+<button class="motion" type="button" hidden>Pause the pictures</button>
 </header>
 <div class="head bar">
 <form class="find" role="search" hidden>
@@ -214,11 +252,12 @@ ${kits.flatMap((kit) => known(kit.name).map((name) => [about(kit.name, name).tit
 </main>
 ${popupScript()}
 <script>(${String(finder)})();</script>
+<script>(${String(mover)})();</script>
 </body>
 </html>
 `;
 
-/** The pictures that the page asks for, each once. */
+/** The pictures and clips that the page asks for, each once. */
 export const pictures = [...new Set([...page.matchAll(/src="(pictures\/[^"]+)"/g)].map((it) => it[1]))];
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -227,5 +266,5 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   mkdirSync(out, { recursive: true });
   writeFileSync(join(out, "index.html"), page);
   take({ root: fileURLToPath(new URL("..", import.meta.url)), files: pictures.map((it) => [it]), out });
-  console.log(`${out}: ${kits.length} kits, ${total} labs, ${pictures.length} pictures, ${Math.round(page.length / 1024)} kB of page`);
+  console.log(`${out}: ${kits.length} kits, ${total} labs, ${pictures.length} pictures and clips, ${Math.round(page.length / 1024)} kB of page`);
 }
