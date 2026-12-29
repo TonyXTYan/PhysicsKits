@@ -1,3 +1,56 @@
 # PhysicsKits
 
 The hub for Tony Yan's physics kits: simulations, calculations and interactive labs, one repository for each subject.
+Each kit is developed in its own repository. This one holds all of them as git submodules, so that one clone gets a set of
+versions to use side by side.
+
+## The kits
+
+Where each one stands on its `main` branch, 29 December 2026:
+
+| Kit | Subject | State | Site |
+| --- | --- | --- | --- |
+| [QMKit](https://github.com/TonyXTYan/QMKit) | Quantum mechanics | Early, version 0.1.0. More than forty labs, with the library in JavaScript, Python and Rust, and in part in Julia and the Wolfram Language | [Labs](https://tonyxtyan.github.io/QMKit/) |
+| [SRKit](https://github.com/TonyXTYan/SRKit) | Special relativity | Version 0.3.0. A Rust engine with JavaScript and Python bindings, and labs | [Labs](https://tonyxtyan.github.io/SRKit/) |
+| [GRKit](https://github.com/TonyXTYan/GRKit) | General relativity: black holes, light rays and what an observer sees | Early. Rust libraries and renderers | [Pictures](https://tonyxtyan.github.io/GRKit/) |
+| [EMKit](https://github.com/TonyXTYan/EMKit) | Electromagnetism: waves, optics, antennas and magnetic resonance | A JavaScript library and labs | [Labs](https://tonyxtyan.github.io/EMKit/) |
+| [ThermoKit](https://github.com/TonyXTYan/ThermoKit) | Thermodynamics and statistical mechanics | 23 labs in one page that also works offline | [Labs](https://tonyxtyan.github.io/ThermoKit/) |
+| [CMKit](https://github.com/TonyXTYan/CMKit) | Classical mechanics | Just started: one small JavaScript module and its tests | None yet |
+| [MathKit](https://github.com/TonyXTYan/MathKit) | Mathematics, filed by subject and starting with mathematics for physics | Just started: one small JavaScript module and its tests | None yet |
+
+Nothing is on PyPI, npm or crates.io yet. Each kit's README says how to use it.
+
+Proofs in Lean are kept apart, in the `physlib_` libraries. Their hub is
+[physlib_Extensions](https://github.com/TonyXTYan/physlib_Extensions).
+
+## Get them all
+
+```sh
+git clone --recurse-submodules https://github.com/TonyXTYan/PhysicsKits
+```
+
+In a clone made without `--recurse-submodules`, the kits' folders are empty. This fills them, and also brings them up to date
+after a `git pull`:
+
+```sh
+git submodule update --init --recursive
+```
+
+To get a single kit, name it: `git submodule update --init --recursive QMKit`.
+
+## Move the kits forward
+
+A submodule stays at one commit until somebody moves it, so the kits here can be behind their own repositories. To take the
+newest `main` of each:
+
+```sh
+git submodule update --init --remote
+git diff --submodule
+git commit -am "Move the kits to their newest main"
+git submodule update --init --recursive
+```
+
+The last line brings the copy of SRKit inside GRKit to the commit that GRKit asks for. After a move, check that the table above
+still holds.
+
+This repository is under the [MIT licence](LICENSE). Each kit has its own licence file.
