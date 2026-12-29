@@ -1,0 +1,28 @@
+[submodule "QMKit"]
+	path = QMKit
+	url = https://github.com/TonyXTYan/QMKit.git
+	branch = main
+[submodule "SRKit"]
+	path = SRKit
+	url = https://github.com/TonyXTYan/SRKit.git
+	branch = main
+[submodule "GRKit"]
+	path = GRKit
+	url = https://github.com/TonyXTYan/GRKit.git
+	branch = main
+[submodule "EMKit"]
+	path = EMKit
+	url = https://github.com/TonyXTYan/EMKit.git
+	branch = main
+[submodule "ThermoKit"]
+	path = ThermoKit
+	url = https://github.com/TonyXTYan/ThermoKit.git
+	branch = main
+[submodule "CMKit"]
+	path = CMKit
+	url = https://github.com/TonyXTYan/CMKit.git
+	branch = main
+[submodule "MathKit"]
+	path = MathKit
+	url = https://github.com/TonyXTYan/MathKit.git
+	branch = main

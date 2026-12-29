@@ -1,0 +1,1 @@
+Read [README.md](README.md) before a change; this repository only lists the kits, so change a kit in its own repository, then move its submodule here to a commit on that kit's `main`, and add no code, site or shared architecture before the shared ecosystem conventions settle.
