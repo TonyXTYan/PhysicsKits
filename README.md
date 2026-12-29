@@ -12,13 +12,13 @@ Where each one stands on its `main` branch, 29 December 2026:
 
 | Kit | Subject | State | Site |
 | --- | --- | --- | --- |
-| [QMKit](https://github.com/TonyXTYan/QMKit) | Quantum mechanics | Early, version 0.1.0. More than forty labs, with the library in JavaScript, Python and Rust, and in part in Julia and the Wolfram Language | [Labs](https://tonyxtyan.github.io/QMKit/) |
-| [SRKit](https://github.com/TonyXTYan/SRKit) | Special relativity | Version 0.3.0. A Rust engine with JavaScript and Python bindings, and labs | [Labs](https://tonyxtyan.github.io/SRKit/) |
-| [GRKit](https://github.com/TonyXTYan/GRKit) | General relativity: black holes, light rays and what an observer sees | Early. Rust libraries and renderers | [Pictures](https://tonyxtyan.github.io/GRKit/) |
-| [EMKit](https://github.com/TonyXTYan/EMKit) | Electromagnetism: waves, optics, antennas and magnetic resonance | A JavaScript library and labs | [Labs](https://tonyxtyan.github.io/EMKit/) |
+| [QMKit](https://github.com/TonyXTYan/QMKit) | Quantum mechanics | Early, version 0.1.0. 72 labs, with the library in JavaScript, Python and Rust, and in part in Julia and the Wolfram Language | [Labs](https://tonyxtyan.github.io/QMKit/) |
+| [SRKit](https://github.com/TonyXTYan/SRKit) | Special relativity | Version 0.3.0. A Rust engine with JavaScript and Python bindings, and 22 labs | [Labs](https://tonyxtyan.github.io/SRKit/) |
+| [GRKit](https://github.com/TonyXTYan/GRKit) | General relativity: black holes, light rays and what an observer sees | Early. Rust libraries and renderers, and 6 labs | [Labs](https://tonyxtyan.github.io/GRKit/) |
+| [EMKit](https://github.com/TonyXTYan/EMKit) | Electromagnetism: waves, optics, antennas and magnetic resonance | A JavaScript library and 10 labs | [Labs](https://tonyxtyan.github.io/EMKit/) |
 | [ThermoKit](https://github.com/TonyXTYan/ThermoKit) | Thermodynamics and statistical mechanics | 23 labs in one page that also works offline | [Labs](https://tonyxtyan.github.io/ThermoKit/) |
-| [CMKit](https://github.com/TonyXTYan/CMKit) | Classical mechanics | Just started: one small JavaScript module and its tests | None yet |
-| [MathKit](https://github.com/TonyXTYan/MathKit) | Mathematics, filed by subject and starting with mathematics for physics | Just started: one small JavaScript module and its tests | None yet |
+| [CMKit](https://github.com/TonyXTYan/CMKit) | Classical mechanics: pendulums, orbits, many bodies, billiards, collisions and spinning bodies | Early. A JavaScript library, most of it in Python, Rust, Julia and the Wolfram Language too | None yet |
+| [MathKit](https://github.com/TonyXTYan/MathKit) | Mathematics, filed by subject and starting with mathematics for physics | Early. A JavaScript library, most of it in Python, Rust, Julia and the Wolfram Language too | None yet |
 
 Nothing is on PyPI, npm or crates.io yet. Each kit's README says how to use it.
 

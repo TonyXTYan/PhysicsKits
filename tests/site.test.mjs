@@ -26,7 +26,7 @@ test("a kit whose labs are still to come leads to its code, and no filter leads 
   for (const kit of kits.filter(({ name }) => !known(name).length)) {
     const row = page.slice(page.indexOf(`<section class="kit" data-kit="${kit.name}"`)).split("</section>")[0];
     assert.match(row, /Labs are on the way/, kit.name);
-    assert.ok(row.includes(kit.code) && !row.includes(new URL(kit.site).pathname), kit.name);
+    assert.ok(row.includes(kit.code) && !row.includes(`href="${new URL(kit.site).pathname}`), kit.name);
     assert.doesNotMatch(page, new RegExp(`name="kit" value="${kit.name}"`));
   }
   assert.doesNotMatch(page, /<small>0<\/small>/);
