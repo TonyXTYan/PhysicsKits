@@ -29,6 +29,8 @@ Proofs in Lean are kept apart, in the `physlib_` libraries. Their hub is
 git clone --recurse-submodules https://github.com/TonyXTYan/PhysicsKits
 ```
 
+With every kit's history, that takes about 460 MB on disk.
+
 In a clone made without `--recurse-submodules`, the kits' folders are empty. This fills them, and also brings them up to date
 after a `git pull`:
 
