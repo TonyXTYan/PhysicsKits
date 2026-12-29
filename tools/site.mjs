@@ -21,7 +21,7 @@ const SHOWN = {
   ThermoKit: ["ideal-gas", "stirling", "ising", "radiation"],
 };
 const TWO = ["SRKit/twins", "SRKit/flyby", "SRKit/sky", "SRKit/jets", "EMKit/radar", "EMKit/antenna", "EMKit/solid", ...SHOWN.ThermoKit.map((it) => `ThermoKit/${it}`)];
-const DOCS = { QMKit: "docs/", SRKit: "docs/", GRKit: "https://github.com/TonyXTYan/GRKit/blob/claude/dev/docs/labs.md", EMKit: "docs/", ThermoKit: "https://github.com/TonyXTYan/ThermoKit/tree/main/docs" };
+const DOCS = { QMKit: "docs/", SRKit: "docs/", GRKit: "https://github.com/TonyXTYan/GRKit/blob/main/docs/labs.md", EMKit: "docs/", ThermoKit: "https://github.com/TonyXTYan/ThermoKit/tree/main/docs" };
 
 const safe = (text) => String(text).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const here = (url) => url.replace("https://tonyxtyan.github.io", "");
