@@ -4,6 +4,8 @@ The hub for Tony Yan's physics kits: simulations, calculations and interactive l
 Each kit is developed in its own repository. This one holds all of them as git submodules, so that one clone gets a set of
 versions to use side by side.
 
+Every lab of every kit is on one page: https://tonyxtyan.github.io/PhysicsKits/
+
 ## The kits
 
 Where each one stands on its `main` branch, 29 December 2026:
@@ -54,5 +56,13 @@ git submodule update --init --recursive
 
 The last line brings the copy of SRKit inside GRKit to the commit that GRKit asks for. After a move, check that the table above
 still holds.
+
+## The page of all kits
+
+`node tools/site.mjs site` builds https://tonyxtyan.github.io/PhysicsKits/ into the folder `site/`, and `node --test tests/*.test.mjs` checks it. A push
+to `main` publishes it. The list of labs and the look come from `tools/pages/`, which all the kits share: they are taken from the branch
+[`labs-shared`](https://github.com/TonyXTYan/TonyXTYan.github.io/tree/labs-shared/pages) at one commit, and nothing in that folder is changed here.
+`node tools/pages/take.mjs CHECKOUT COMMIT` takes a newer one. A new lab goes into `pages/labs.json` on that branch first. The pictures are on
+the branch `assets-only`, at the commit that `assets-only.lock` names.
 
 This repository is under the [MIT licence](LICENSE). Each kit has its own licence file.
