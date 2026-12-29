@@ -21,7 +21,7 @@ const SHOWN = {
   ThermoKit: ["ideal-gas", "stirling", "ising", "radiation"],
 };
 const TWO = ["SRKit/twins", "SRKit/flyby", "SRKit/sky", "SRKit/jets", "EMKit/radar", "EMKit/antenna", "EMKit/solid", ...SHOWN.ThermoKit.map((it) => `ThermoKit/${it}`)];
-const DOCS = { QMKit: "docs/", SRKit: "docs/", GRKit: "https://github.com/TonyXTYan/GRKit/blob/claude/dev/docs/labs.md", EMKit: "docs/", ThermoKit: "https://github.com/TonyXTYan/ThermoKit/tree/main/docs" };
+const DOCS = { QMKit: "docs/", SRKit: "docs/", GRKit: "https://github.com/TonyXTYan/GRKit/blob/main/docs/labs.md", EMKit: "docs/", ThermoKit: "https://github.com/TonyXTYan/ThermoKit/tree/main/docs" };
 
 const safe = (text) => String(text).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const here = (url) => url.replace("https://tonyxtyan.github.io", "");
@@ -32,7 +32,7 @@ const [ready, started] = [true, false].map((labs) => kits.filter((kit) => (known
 const NUMBER = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
 const and = (its) => (its.length < 2 ? its.join("") : `${its.slice(0, -1).join(", ")} and ${its.at(-1)}`);
 const proved = kits.reduce((n, { checks = [] }) => n + (checks.find(({ what }) => what.endsWith("in Lean"))?.n ?? 0), 0);
-const ABOUT = `${NUMBER[kits.length]} open-source kits that calculate physics and mathematics, and show it: ${total} labs that run in your browser, on quantum mechanics, relativity, electromagnetism, heat and statistical mechanics. Lean has checked ${proved.toLocaleString("en-GB")} theorems behind them.${started.length ? ` ${and(started.map((kit) => kit.name))} ${started.length > 1 ? "have" : "has"} just started.` : ""}`;
+const ABOUT = `${NUMBER[kits.length]} open-source kits that calculate physics and mathematics, and show it: ${total} labs that run in your browser, on quantum mechanics, relativity, electromagnetism, heat and statistical mechanics. Lean has checked ${proved.toLocaleString("en-GB")} theorems behind them.${started.length ? ` Labs for ${and(started.map((kit) => kit.name))} are on the way.` : ""}`;
 
 const checked = (kit) => (kit.checks ? `<p class="checked">${and(kit.checks.map(({ n, what, at }) => `<a href="${kit.code}/${at}">${n.toLocaleString("en-GB")} ${safe(what)}</a>`))}</p>\n` : "");
 
