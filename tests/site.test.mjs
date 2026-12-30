@@ -41,9 +41,12 @@ test("every kit here as a submodule is on the page, and every kit on the page is
   assert.deepEqual(kits.map(({ name }) => name).sort(), here);
 });
 
-test("every picture has a clip of the same name over it, which waits for the page's own script", () => {
-  const stills = pictures.filter((it) => it.endsWith(".webp"));
-  assert.deepEqual(pictures.filter((it) => it.endsWith(".mp4")).sort(), stills.map((it) => it.replace(".webp", ".mp4")).sort());
+test("every lab has a picture, those in the rows have a clip of the same name over it, and a clip waits for the page's own script", () => {
+  const list = page.slice(page.indexOf('<details class="every"'), page.indexOf("</details>")).split("<li ").slice(1);
+  for (const it of list) assert.match(it, /<span class="picture"><img[^>]* src="pictures\/[^"]+\.webp"/);
+  const rows = page.slice(page.indexOf('<main id="kits">'), page.indexOf('<details class="every"'));
+  for (const [, it] of rows.matchAll(/<img[^>]* src="([^"]+)\.webp"/g)) assert.ok(rows.includes(`src="${it}.mp4"`), it);
+  for (const it of pictures.filter((name) => name.endsWith(".mp4"))) assert.ok(pictures.includes(it.replace(".mp4", ".webp")), it);
   for (const [clip] of page.matchAll(/<video[^>]*>/g)) assert.match(clip, / muted loop playsinline preload="none" tabindex="-1" aria-hidden="true">$/);
   assert.match(page, /<button class="motion" type="button" hidden>/);
 });

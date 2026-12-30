@@ -64,7 +64,9 @@ to `main` publishes it. The list of labs and the look come from `tools/pages/`, 
 [`labs-shared`](https://github.com/TonyXTYan/TonyXTYan.github.io/tree/labs-shared/pages) at one commit, and nothing in that folder is changed here.
 `node tools/pages/take.mjs CHECKOUT COMMIT` takes a newer one. A new lab goes into `pages/labs.json` on that branch first. The pictures and
 clips are on the branch [`assets-only`](https://github.com/TonyXTYan/PhysicsKits/tree/assets-only), at the commit that `assets-only.lock` names, so
-that `main` stays small. Each lab has a clip, 640 by 400 at 30 frames a second with no sound, and a still of the same name, or two of each that end in `-dark` and `-light`. To add or change them:
+that `main` stays small. Every lab has a still, 480 by 300, which a search shows, and most have a clip of the same name, 640 by 400 at 30 frames a
+second with no sound. The labs that look different in dark and in light have two of each, which end in `-dark` and `-light`. A new lab in
+`labs.json` needs its still before the page builds. To add or change them:
 
 ```sh
 git fetch origin assets-only

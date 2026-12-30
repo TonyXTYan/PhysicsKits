@@ -12,15 +12,18 @@ import { fileURLToPath } from "node:url";
 import { take } from "./pages/assets.mjs";
 import { TAGS, LEVELS, about, address, base, css, dressed, fonts, home, kits, known, look, popup, popupScript, slug } from "./pages/parts.mjs";
 
-/** Four labs of each kit for its row. Those with one picture have the same in dark and in light. */
+/** Four labs of each kit for its row. */
 const SHOWN = {
-  QMKit: ["double-slit", "hydrogen", "golf", "quantum-measurement"],
+  QMKit: ["double-slit", "quantum-measurement", "teleportation", "standard-model"],
   SRKit: ["twins", "flyby", "sky", "jets"],
   GRKit: ["lens", "merger", "orbits", "message"],
   EMKit: ["slab", "radar", "antenna", "solid"],
   ThermoKit: ["ideal-gas", "stirling", "ising", "radiation"],
 };
-const TWO = ["SRKit/twins", "SRKit/flyby", "SRKit/sky", "SRKit/jets", "EMKit/radar", "EMKit/antenna", "EMKit/solid", ...SHOWN.ThermoKit.map((it) => `ThermoKit/${it}`)];
+/** Every lab has a picture, for the search. These have one for dark and one for light, and the rest the same in both. */
+const two = (kit, name) => ["SRKit", "ThermoKit"].includes(kit) || (kit === "EMKit" && ["radar", "antenna", "solid", "nmr", "spin-echo", "shape"].includes(name));
+/** Whether its picture moves. EMKit and ThermoKit have clips of the four in their rows. */
+const moves = (kit, name) => !["EMKit", "ThermoKit"].includes(kit) || SHOWN[kit].includes(name);
 const DOCS = { QMKit: "docs/", SRKit: "docs/", GRKit: "https://github.com/TonyXTYan/GRKit/blob/main/docs/labs.md", EMKit: "docs/", ThermoKit: "https://github.com/TonyXTYan/ThermoKit/tree/main/docs" };
 
 const safe = (text) => String(text).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -37,9 +40,10 @@ const ABOUT = `${NUMBER[kits.length]} open-source kits that calculate physics an
 const checked = (kit) => (kit.checks ? `<p class="checked">${and(kit.checks.map(({ n, what, at }) => `<a href="${kit.code}/${at}">${n.toLocaleString("en-GB")} ${safe(what)}</a>`))}</p>\n` : "");
 
 const picture = (kit, name) => {
-  const file = `pictures/${kit.toLowerCase()}-${name}`;
-  const img = (end, when) => `<img${when} src="${file}${end}.webp" width="480" height="300" alt="" loading="lazy" decoding="async"><video${when} src="${file}${end}.mp4" width="640" height="400" muted loop playsinline preload="none" tabindex="-1" aria-hidden="true"></video>`;
-  return `<span class="picture">${TWO.includes(`${kit}/${name}`) ? img("-dark", ' class="when-dark"') + img("-light", ' class="when-light"') : img("", "")}</span>`;
+  const file = `pictures/${kit.toLowerCase()}-${name.replaceAll("/", "-")}`;
+  const clip = (end, when) => (moves(kit, name) ? `<video${when} src="${file}${end}.mp4" width="640" height="400" muted loop playsinline preload="none" tabindex="-1" aria-hidden="true"></video>` : "");
+  const img = (end, when) => `<img${when} src="${file}${end}.webp" width="480" height="300" alt="" loading="lazy" decoding="async">${clip(end, when)}`;
+  return `<span class="picture">${two(kit, name) ? img("-dark", ' class="when-dark"') + img("-light", ' class="when-light"') : img("", "")}</span>`;
 };
 const row = (kit) => `<section class="kit" data-kit="${kit.name}" aria-labelledby="${kit.name}">
 <div class="about">
@@ -54,7 +58,7 @@ ${(SHOWN[kit.name] ?? known(kit.name).slice(0, 4)).map((name) => `<li><a class="
 </section>`;
 const line = (kit) => (name) => {
   const it = about(kit, name);
-  return `<li data-kit-name="${kit}" data-level="${slug(it.level)}" data-tags="${it.tags.join(" ")}" data-words="${safe(`${name} ${it.area}`)}"><a href="${here(address(kit, name))}">${safe(it.title)}${it.tags.includes("webxr") ? " in a headset" : ""}</a> <span class="which">${kit}</span></li>`;
+  return `<li data-kit-name="${kit}" data-level="${slug(it.level)}" data-tags="${it.tags.join(" ")}" data-words="${safe(`${name} ${it.area}`)}"><a href="${here(address(kit, name))}">${picture(kit, name)}${safe(it.title)}${it.tags.includes("webxr") ? " in a headset" : ""}</a> <span class="which">${kit}</span></li>`;
 };
 const count = (test) => kits.reduce((n, kit) => n + known(kit.name).filter((name) => test(about(kit.name, name))).length, 0);
 const LEVEL = { intro: "Introduction", "first course": "First course", "second course": "Second course", advanced: "Advanced" };
@@ -86,6 +90,16 @@ const STYLE = `
 .every li a { text-decoration: none; }
 .every li a:hover { text-decoration: underline; }
 .every .which { color: var(--soft); font-size: 14px; }
+/* What a search finds, with its pictures. The list of all labs has none, so none of them is fetched before. */
+.every:not(.only) .picture { display: none; }
+.every.only ul { columns: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 24px 20px; }
+.every.only li { padding: 0; }
+.every.only li a { display: block; font: 500 1.05rem/1.3 var(--serif); }
+.every.only .picture { margin-bottom: 8px; }
+.every.only li a:hover .picture::after { border-color: var(--soft); }
+[data-look="academic"] .every.only ul { grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr)); gap: 0; margin: 12px 0 0 1px; }
+[data-look="academic"] .every.only li { margin: -1px 0 0 -1px; padding: 8px; border: 1px solid var(--rule); text-align: center; }
+[data-look="academic"] .every.only li a { font: 14px/18px var(--prose); }
 .every li[hidden], .finding .kit, .finding .more { display: none; }
 .finding .every { border-top: 0; }
 .every.only summary { list-style: none; cursor: default; }
@@ -105,7 +119,9 @@ const STYLE = `
   .kit li:nth-child(4) { display: none; }
   .kit .card h3 { font-size: 0.95rem; }
   .every ul { columns: 1; }
-  .every li { padding: 9px 0; border-top: 1px solid var(--line); display: flex; justify-content: space-between; gap: 12px; }
+  .every:not(.only) li { padding: 9px 0; border-top: 1px solid var(--line); display: flex; justify-content: space-between; gap: 12px; }
+  .every.only ul, [data-look="academic"] .every.only ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .every.only ul { gap: 18px 12px; }
 }`;
 
 /** Runs in the page: search and the filters, which all stand in the address, as in ?q=clock&level=intro,first-course. */
@@ -165,11 +181,11 @@ function finder() {
   show();
 }
 
-/** Runs in the page: a clip is fetched and plays only while it is on screen, over a still of itself that stays where a browser will not play it.
+/** Runs in the page: a clip, of a kit's row or of what a search finds, is fetched and plays only while it is on screen, over a still of itself that stays where a browser will not play it.
  * Someone who asked their system for less motion gets the stills. The button is for everyone else, or to change that. */
 function mover() {
   const button = document.querySelector(".motion");
-  const clips = [...document.querySelectorAll(".kit video")];
+  const clips = [...document.querySelectorAll(".picture video")];
   const seen = new Set();
   const less = matchMedia("(prefers-reduced-motion: reduce)");
   let moving = !less.matches;
