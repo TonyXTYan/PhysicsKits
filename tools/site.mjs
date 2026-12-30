@@ -14,7 +14,7 @@ import { TAGS, LEVELS, about, address, base, css, dressed, fonts, home, kits, kn
 
 /** Four labs of each kit for its row. Those with one picture have the same in dark and in light. */
 const SHOWN = {
-  QMKit: ["double-slit", "hydrogen", "golf", "quantum-measurement"],
+  QMKit: ["double-slit", "quantum-measurement", "teleportation", "standard-model"],
   SRKit: ["twins", "flyby", "sky", "jets"],
   GRKit: ["lens", "merger", "orbits", "message"],
   EMKit: ["slab", "radar", "antenna", "solid"],
