@@ -36,6 +36,8 @@ jobs:
         run: command -v ffmpeg || { sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends ffmpeg; }
       - name: Build the page
         id: site
+        env:
+          KITS_BRANCH: claude/kit-json-2026-12-30 # for a trial in this pull request alone
         run: |
           node tools/site.mjs site
           echo "index_sha=$(sha256sum site/index.html | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
