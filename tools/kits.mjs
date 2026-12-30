@@ -106,6 +106,12 @@ export async function gather({ out } = {}) {
       pictures[name] = {};
       for (const it of site ? found(all[name]) : []) {
         const file = `${name.toLowerCase()}-${it.lab.replace("/", "--")}${it.end}`; // two hyphens, which no lab's name has: xr/demo and xr-demo are two labs
+        // The dark picture of a lab "foo" is foo-dark.webp, and so is the only picture of a lab "foo-dark".
+        const other = jobs.find((job) => job.file === file);
+        if (other) {
+          faults.push(`${name}: ${other.lab} and ${it.lab} would both have the picture ${it.path}: one of the two labs needs another name`);
+          continue;
+        }
         (pictures[name][it.lab] ??= []).push(file);
         jobs.push({ ...it, name, at, git, thrice, file });
       }

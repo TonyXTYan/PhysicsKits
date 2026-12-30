@@ -170,6 +170,16 @@ test("two labs whose names differ by a stroke and a hyphen each have their own p
   assert.deepEqual(readFileSync(join(tmp, "out-alike", its("Hyphen")[0])), still);
 });
 
+test("a lab named after the dark picture of another is told, and nothing is written", () => {
+  const kitsHere = another("shade"), still = film("480x300", "small.webp");
+  draws(kitsHere, "QMKit", { "thumbs/foo-dark.webp": still, "thumbs/foo-light.webp": still });
+  says(kitsHere, "QMKit", (it) => { it.labs.foo = lab("Foo"); it.labs["foo-dark"] = lab("Dark foo"); });
+  const { status, said } = build(kitsHere, join(tmp, "out-shade"));
+  assert.equal(status, 1);
+  assert.match(said, /^QMKit: foo and foo-dark would both have the picture thumbs\/foo-dark\.webp: one of the two labs needs another name$/m);
+  assert.ok(!existsSync(join(tmp, "out-shade/index.html")));
+});
+
 test("a lab without a picture stands on the page without one, and the build says so, but a featured lab has to have it", () => {
   const kitsHere = another("bare");
   says(kitsHere, "GRKit", (it) => { it.labs.bare = lab("Bare"); });
