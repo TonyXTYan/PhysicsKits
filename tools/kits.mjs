@@ -105,7 +105,7 @@ export async function gather({ out } = {}) {
       const { told, at, git, thrice } = all[name];
       pictures[name] = {};
       for (const it of site ? found(all[name]) : []) {
-        const file = `${name.toLowerCase()}-${it.lab.replaceAll("/", "-")}${it.end}`;
+        const file = `${name.toLowerCase()}-${it.lab.replace("/", "--")}${it.end}`; // two hyphens, which no lab's name has: xr/demo and xr-demo are two labs
         (pictures[name][it.lab] ??= []).push(file);
         jobs.push({ ...it, name, at, git, thrice, file });
       }

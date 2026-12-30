@@ -157,6 +157,19 @@ test("a new lab in a kit is on the page with the next build, and its larger pict
   assert.equal(JSON.parse(readFileSync(join(tmp, "out-new/built-from.json"), "utf8")).EMKit.main, git(join(kitsHere, "EMKit"), "rev-parse", "main"));
 });
 
+test("two labs whose names differ by a stroke and a hyphen each have their own picture and clip", () => {
+  const kitsHere = another("alike"), clip = film("640x400", "small.mp4"), other = film("320x200", "other.webp"), still = film("480x300", "small.webp");
+  draws(kitsHere, "QMKit", { "xr/thumbs/demo.webp": other, "xr/thumbs/demo.mp4": clip, "thumbs/xr-demo.webp": still, "thumbs/xr-demo.mp4": clip });
+  says(kitsHere, "QMKit", (it) => { it.pictures["xr/*"] = "xr/thumbs/*"; it.labs["xr/demo"] = lab("Stroke"); it.labs["xr-demo"] = lab("Hyphen"); });
+  const { status, said, page } = build(kitsHere, join(tmp, "out-alike"));
+  assert.equal(status, 0, said);
+  const its = (title) => [...every(page).find((it) => it.includes(title)).matchAll(/src="(pictures\/[^"]+)"/g)].map((it) => it[1]);
+  assert.deepEqual(its("Stroke"), ["pictures/qmkit-xr--demo.webp", "pictures/qmkit-xr--demo.mp4"]);
+  assert.deepEqual(its("Hyphen"), ["pictures/qmkit-xr-demo.webp", "pictures/qmkit-xr-demo.mp4"]);
+  assert.deepEqual(readFileSync(join(tmp, "out-alike", its("Stroke")[0])), other);
+  assert.deepEqual(readFileSync(join(tmp, "out-alike", its("Hyphen")[0])), still);
+});
+
 test("a lab without a picture stands on the page without one, and the build says so, but a featured lab has to have it", () => {
   const kitsHere = another("bare");
   says(kitsHere, "GRKit", (it) => { it.labs.bare = lab("Bare"); });
