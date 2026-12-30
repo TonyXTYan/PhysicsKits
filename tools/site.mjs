@@ -2,65 +2,20 @@
 //
 //     node tools/site.mjs OUT      writes OUT/index.html, and the pictures and clips beside it
 //
-// The kits and their labs are in tools/pages/, which are the pages that the kits share: `node tools/pages/take.mjs CHECKOUT COMMIT`
-// takes a newer commit of the branch labs-shared of TonyXTYan.github.io. The pictures and clips are on this repository's branch assets-only,
-// at the commit that assets-only.lock names.
+// The kits, their labs and their pictures come from the kits' own repositories, as they are on each kit's main at that moment: kits.mjs fetches them. So a new lab, another
+// picture or other featured labs need no change here, only another build. What the page looks like is here and in tools/pages/, which are the pages that the kits share:
+// `node tools/pages/take.mjs CHECKOUT COMMIT` takes a newer commit of the branch labs-shared of TonyXTYan.github.io. What was built from what is in OUT/built-from.json.
 
-import { mkdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { take } from "./pages/assets.mjs";
-import { TAGS, LEVELS, about, address, base, css, dressed, fonts, home, kits, known, look, popup, popupScript, slug } from "./pages/parts.mjs";
-
-/** Four labs of each kit for its row. */
-const SHOWN = {
-  QMKit: ["double-slit", "quantum-measurement", "teleportation", "standard-model"],
-  SRKit: ["twins", "flyby", "sky", "jets"],
-  GRKit: ["lens", "merger", "orbits", "message"],
-  EMKit: ["slab", "radar", "antenna", "solid"],
-  ThermoKit: ["ideal-gas", "stirling", "ising", "radiation"],
-};
-/** Every lab has a picture, for the search. These have one for dark and one for light, and the rest the same in both. */
-const two = (kit, name) => ["SRKit", "ThermoKit"].includes(kit) || (kit === "EMKit" && ["radar", "antenna", "solid", "nmr", "spin-echo", "shape"].includes(name));
-/** Whether its picture moves. EMKit and ThermoKit have clips of the four in their rows. */
-const moves = (kit, name) => !["EMKit", "ThermoKit"].includes(kit) || SHOWN[kit].includes(name);
-const DOCS = { QMKit: "docs/", SRKit: "docs/", GRKit: "https://github.com/TonyXTYan/GRKit/blob/main/docs/labs.md", EMKit: "docs/", ThermoKit: "https://github.com/TonyXTYan/ThermoKit/tree/main/docs" };
+import { gather } from "./kits.mjs";
+import { TAGS, LEVELS, about, address, base, css, dressed, fonts, home, kits, known, look, popup, popupScript, said, slug } from "./pages/parts.mjs";
 
 const safe = (text) => String(text).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const here = (url) => url.replace("https://tonyxtyan.github.io", "");
-const total = kits.reduce((n, kit) => n + known(kit.name).length, 0);
-
-/** What the page says it is, at its top and in its description. The kits whose first labs are still to come are told apart, and move over once labs.json has a lab of theirs. */
-const [ready, started] = [true, false].map((labs) => kits.filter((kit) => (known(kit.name).length > 0) === labs));
 const NUMBER = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
 const and = (its) => (its.length < 2 ? its.join("") : `${its.slice(0, -1).join(", ")} and ${its.at(-1)}`);
-const proved = kits.reduce((n, { checks = [] }) => n + (checks.find(({ what }) => what.endsWith("in Lean"))?.n ?? 0), 0);
-const ABOUT = `${NUMBER[kits.length]} open-source kits that calculate physics and mathematics, and show it: ${total} labs that run in your browser, on quantum mechanics, relativity, electromagnetism, heat and statistical mechanics. Lean has checked ${proved.toLocaleString("en-GB")} theorems behind them.${started.length ? ` Labs for ${and(started.map((kit) => kit.name))} are on the way.` : ""}`;
-
-const checked = (kit) => (kit.checks ? `<p class="checked">${and(kit.checks.map(({ n, what, at }) => `<a href="${kit.code}/${at}">${n.toLocaleString("en-GB")} ${safe(what)}</a>`))}</p>\n` : "");
-
-const picture = (kit, name) => {
-  const file = `pictures/${kit.toLowerCase()}-${name.replaceAll("/", "-")}`;
-  const clip = (end, when) => (moves(kit, name) ? `<video${when} src="${file}${end}.mp4" width="640" height="400" muted loop playsinline preload="none" tabindex="-1" aria-hidden="true"></video>` : "");
-  const img = (end, when) => `<img${when} src="${file}${end}.webp" width="480" height="300" alt="" loading="lazy" decoding="async">${clip(end, when)}`;
-  return `<span class="picture">${two(kit, name) ? img("-dark", ' class="when-dark"') + img("-light", ' class="when-light"') : img("", "")}</span>`;
-};
-const row = (kit) => `<section class="kit" data-kit="${kit.name}" aria-labelledby="${kit.name}">
-<div class="about">
-<h2 id="${kit.name}"><a href="${here(home(kit))}">${kit.name}</a></h2>
-<p class="subject">${safe(kit.subject)}</p>
-<p>${safe(kit.line)}</p>
-${checked(kit)}<p class="links">${known(kit.name).length ? `<a href="${here(kit.site)}">All ${known(kit.name).length} labs</a>` : ""}${DOCS[kit.name] ? ` <a href="${here(new URL(DOCS[kit.name], kit.site).href)}">Documentation</a>` : ""} <a href="${kit.code}">Code</a></p>
-</div>
-${!known(kit.name).length ? `<p class="soon">Labs are on the way.</p>` : `<ul>
-${(SHOWN[kit.name] ?? known(kit.name).slice(0, 4)).map((name) => `<li><a class="card" href="${here(address(kit.name, name))}">${picture(kit.name, name)}<h3>${safe(about(kit.name, name).title)}</h3></a></li>`).join("\n")}
-</ul>`}
-</section>`;
-const line = (kit) => (name) => {
-  const it = about(kit, name);
-  return `<li data-kit-name="${kit}" data-level="${slug(it.level)}" data-tags="${it.tags.join(" ")}" data-words="${safe(`${name} ${it.area}`)}"><a href="${here(address(kit, name))}">${picture(kit, name)}${safe(it.title)}${it.tags.includes("webxr") ? " in a headset" : ""}</a> <span class="which">${kit}</span></li>`;
-};
-const count = (test) => kits.reduce((n, kit) => n + known(kit.name).filter((name) => test(about(kit.name, name))).length, 0);
 const LEVEL = { intro: "Introduction", "first course": "First course", "second course": "Second course", advanced: "Advanced" };
 
 const STYLE = `
@@ -215,7 +170,52 @@ function mover() {
   button.hidden = false;
 }
 
-export const page = `<!doctype html>
+/** The page, of what gather() in kits.mjs has fetched: what each kit says about itself, and the pictures of its labs. */
+export function page({ said: all, pictures }) {
+Object.assign(said, all);
+/** The labs that a visitor can go to. A kit without a site has none, whatever it is working on. */
+const labs = (kit) => (kit.site ? known(kit.name) : []);
+const total = kits.reduce((n, kit) => n + labs(kit).length, 0);
+
+/** What the page says it is, at its top and in its description. The kits whose first labs are still to come are told apart, and move over once they have a site with a lab. */
+const [ready, started] = [true, false].map((some) => kits.filter((kit) => (labs(kit).length > 0) === some));
+const proved = kits.reduce((n, { name }) => n + (said[name].checks?.find(({ what }) => what.endsWith("in Lean"))?.n ?? 0), 0);
+const ABOUT = `${NUMBER[kits.length]} open-source kits that calculate physics and mathematics, and show it: ${total} labs that run in your browser, on quantum mechanics, relativity, electromagnetism, heat and statistical mechanics. Lean has checked ${proved.toLocaleString("en-GB")} theorems behind them.${started.length ? ` Labs for ${and(started.map((kit) => kit.name))} are on the way.` : ""}`;
+
+const checked = (kit) => (said[kit.name].checks?.length ? `<p class="checked">${and(said[kit.name].checks.map(({ n, what, at }) => `<a href="${kit.code}/${at}">${n.toLocaleString("en-GB")} ${safe(what)}</a>`))}</p>\n` : "");
+
+/** A lab's picture, or one for dark and one for light, each with its clip over it if it moves. A lab that has none yet has an empty frame. */
+const picture = (kit, name) => {
+  const its = pictures[kit][name] ?? [];
+  const stills = its.filter((file) => !file.endsWith(".mp4"));
+  return `<span class="picture">${stills.map((file) => {
+    const when = stills.length > 1 ? ` class="when-${/-(dark|light)\.\w+$/.exec(file)[1]}"` : "";
+    const clip = file.replace(/\w+$/, "mp4");
+    return `<img${when} src="pictures/${file}" width="480" height="300" alt="" loading="lazy" decoding="async">${its.includes(clip) ? `<video${when} src="pictures/${clip}" width="640" height="400" muted loop playsinline preload="none" tabindex="-1" aria-hidden="true"></video>` : ""}`;
+  }).join("")}</span>`;
+};
+/** Where a kit's documentation is: on its site, or in its repository. */
+const docs = (kit) => {
+  const to = said[kit.name].docs;
+  return to?.startsWith("https://") ? to : to && kit.site && here(new URL(to, kit.site).href);
+};
+const row = (kit) => `<section class="kit" data-kit="${kit.name}" aria-labelledby="${kit.name}">
+<div class="about">
+<h2 id="${kit.name}"><a href="${here(home(kit))}">${kit.name}</a></h2>
+<p class="subject">${safe(kit.subject)}</p>
+<p>${safe(said[kit.name].line)}</p>
+${checked(kit)}<p class="links">${labs(kit).length ? `<a href="${here(kit.site)}">All ${labs(kit).length} labs</a>` : ""}${docs(kit) ? ` <a href="${safe(docs(kit))}">Documentation</a>` : ""} <a href="${kit.code}">Code</a></p>
+</div>
+${!labs(kit).length ? `<p class="soon">Labs are on the way.</p>` : `<ul>
+${(said[kit.name].featured ?? labs(kit).slice(0, 4)).map((name) => `<li><a class="card" href="${here(address(kit.name, name))}">${picture(kit.name, name)}<h3>${safe(about(kit.name, name).title)}</h3></a></li>`).join("\n")}
+</ul>`}
+</section>`;
+const line = (kit) => (name) => {
+  const it = about(kit, name);
+  return `<li data-kit-name="${kit}" data-level="${slug(it.level)}" data-tags="${it.tags.join(" ")}" data-words="${safe(`${name} ${it.area}`)}"><a href="${here(address(kit, name))}">${picture(kit, name)}${safe(it.title)}${it.tags.includes("webxr") ? " in a headset" : ""}</a> <span class="which">${kit}</span></li>`;
+};
+const count = (test) => kits.reduce((n, kit) => n + labs(kit).filter((name) => test(about(kit.name, name))).length, 0);
+return `<!doctype html>
 <!-- tools/site.mjs in https://github.com/TonyXTYan/PhysicsKits writes this page. Change it there. -->
 <html lang="en-AU" data-kit="PhysicsKits">
 <head>
@@ -244,7 +244,7 @@ ${STYLE}
 <form class="find" role="search" hidden>
 <input type="search" name="q" placeholder="Find a lab in any kit" aria-label="Find a lab in any kit" autocomplete="off" spellcheck="false">
 ${popup({ rows: [
-    { name: "kit", words: "Kit", all: ready.map((kit) => [kit.name, kit.name, known(kit.name).length]) },
+    { name: "kit", words: "Kit", all: ready.map((kit) => [kit.name, kit.name, labs(kit).length]) },
     { name: "level", words: "Level", all: LEVELS.map((level) => [slug(level), LEVEL[level], count((it) => it.level === level)]) },
     { name: "kind", words: "Kind", all: Object.entries(TAGS).map(([tag, words]) => [tag, words, count((it) => it.tags.includes(tag))]).filter(([, , n]) => n) },
   ] })}
@@ -257,7 +257,7 @@ ${kits.map(row).join("\n")}
 <details class="every" id="labs">
 <summary>All ${total} labs by name</summary>
 <ul>
-${kits.flatMap((kit) => known(kit.name).map((name) => [about(kit.name, name).title, line(kit.name)(name)])).sort(([a], [b]) => a.localeCompare(b, "en")).map(([, it]) => it).join("\n")}
+${kits.flatMap((kit) => labs(kit).map((name) => [about(kit.name, name).title, line(kit.name)(name)])).sort(([a], [b]) => a.localeCompare(b, "en")).map(([, it]) => it).join("\n")}
 </ul>
 </details>
 <section class="more" aria-labelledby="proofs">
@@ -272,15 +272,22 @@ ${popupScript()}
 </body>
 </html>
 `;
-
-/** The pictures and clips that the page asks for, each once. */
-export const pictures = [...new Set([...page.matchAll(/src="(pictures\/[^"]+)"/g)].map((it) => it[1]))];
+}
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const out = process.argv[2];
   if (!out) throw new Error("usage: node tools/site.mjs OUT");
   mkdirSync(out, { recursive: true });
-  writeFileSync(join(out, "index.html"), page);
-  take({ root: fileURLToPath(new URL("..", import.meta.url)), files: pictures.map((it) => [it]), out });
-  console.log(`${out}: ${kits.length} kits, ${total} labs, ${pictures.length} pictures and clips, ${Math.round(page.length / 1024)} kB of page`);
+  let made;
+  try { made = await gather({ out }); } catch (error) {
+    for (const it of error.message.split("\n")) console.error(process.env.GITHUB_ACTIONS ? `::error::${it}` : it);
+    process.exit(1);
+  }
+  const text = page(made);
+  writeFileSync(join(out, "index.html"), text);
+  writeFileSync(join(out, "built-from.json"), `${JSON.stringify(made.built, null, 1)}\n`);
+  for (const it of made.notes) console.log(process.env.GITHUB_ACTIONS ? `::warning::${it}` : it);
+  const labs = kits.map(({ name, site }) => [name, site ? known(name).length : 0]);
+  console.log(`${out}: ${kits.length} kits, ${labs.reduce((n, [, its]) => n + its, 0)} labs, ${Object.values(made.pictures).flatMap(Object.values).flat().length} pictures and clips, ${Math.round(text.length / 1024)} kB of page`);
+  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `| Kit | Labs | Built from |\n| --- | --- | --- |\n${labs.map(([name, n]) => `| ${name} | ${n || "on the way"} | \`${made.built[name].main.slice(0, 7)}\` |`).join("\n")}\n\n${made.notes.map((it) => `- ${it.replace(/[|<>&\[\]`]/g, "")}`).join("\n")}\n`);
 }

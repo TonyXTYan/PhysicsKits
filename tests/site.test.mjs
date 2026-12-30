@@ -1,62 +1,232 @@
-// The page of all kits: tools/site.mjs.
+// The page of all kits: tools/kits.mjs, which fetches what it is made of, and tools/site.mjs, which writes it. The kits here are small ones, made for the tests, so none of this
+// needs a network. `node tools/site.mjs OUT` holds the real ones to the same rules.
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
-import { test } from "node:test";
-import { address, kits, known } from "../tools/pages/parts.mjs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { after, before, test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { kits } from "../tools/pages/parts.mjs";
 import { changed } from "../tools/pages/take.mjs";
-import { page, pictures } from "../tools/site.mjs";
 
-const root = new URL("..", import.meta.url);
-const read = (name) => readFileSync(new URL(name, root), "utf8");
-const links = [...page.matchAll(/href="([^"]+)"/g)].map((it) => it[1]);
+const root = fileURLToPath(new URL("..", import.meta.url));
+const tmp = mkdtempSync(join(tmpdir(), "physicskits-"));
+after(() => rmSync(tmp, { recursive: true, force: true }));
+
+const git = (at, ...what) => execFileSync("git", ["-C", at, "-c", "user.name=t", "-c", "user.email=t@example.org", "-c", "commit.gpgsign=false", ...what], { stdio: ["ignore", "pipe", "pipe"] }).toString().trim();
+const commit = (at, files) => {
+  for (const [name, it] of Object.entries(files)) {
+    if (it === null) { rmSync(join(at, name)); continue; }
+    mkdirSync(dirname(join(at, name)), { recursive: true });
+    writeFileSync(join(at, name), typeof it === "string" || Buffer.isBuffer(it) ? it : JSON.stringify(it));
+  }
+  git(at, "add", "-A");
+  git(at, "commit", "-qm", "x");
+  return git(at, "rev-parse", "HEAD");
+};
+/** A picture or a clip of one colour. */
+const film = (size, name) => {
+  const to = join(tmp, name);
+  if (!existsSync(to)) execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", `color=c=teal:s=${size}:r=60:d=0.2`, ...(name.endsWith(".webp") ? ["-frames:v", "1"] : ["-c:v", "libx264", "-pix_fmt", "yuv420p"]), to]);
+  return readFileSync(to);
+};
+const lab = (title, more = {}) => ({ title, area: "All", level: "intro", tags: ["educational"], related: [], ...more });
+const SITE = kits.filter(({ site }) => site).map(({ name }) => name), NONE = kits.filter(({ site }) => !site).map(({ name }) => name);
+/** What a kit says, with labs called one, two, three, four and five. */
+const told = (name) => ({
+  name, line: `The line of ${name}.`, can: "It works things out.", use: "Try it.", docs: "docs/", checks: [{ n: 1000, what: "theorems proved in Lean", at: "tree/main/lean" }],
+  featured: ["two", "one"], pictures: { "*": "thumbs/*" }, areas: { All: "All of them." },
+  labs: Object.fromEntries(["one", "two", "three", "four", "five"].map((it) => [it, lab(`${name} ${it}`)])),
+});
+
+/** Seven kits in `at`, each a repository with main and assets-only. */
+const made = (at) => {
+  for (const { name } of kits) {
+    const repo = join(at, name);
+    mkdirSync(repo, { recursive: true });
+    git(repo, "init", "-q", "-b", "assets-only");
+    git(repo, "config", "uploadpack.allowFilter", "true");
+    git(repo, "config", "uploadpack.allowAnySHA1InWant", "true");
+    const still = film("480x300", "small.webp");
+    const assets = commit(repo, Object.fromEntries(["one", "two", "three", "four", "five"].map((it) => [`thumbs/${it}.webp`, still])));
+    git(repo, "checkout", "-q", "--orphan", "main");
+    git(repo, "rm", "-rqf", ".");
+    commit(repo, { "kit.json": told(name), "assets-only.lock": `${assets}\n` });
+  }
+  return at;
+};
+/** Changes what a kit says, as a pull request in it would. */
+const says = (at, name, change) => {
+  const it = JSON.parse(readFileSync(join(at, name, "kit.json"), "utf8"));
+  change(it);
+  commit(join(at, name), { "kit.json": it });
+};
+/** A commit on assets-only, and its number in the lock. */
+const draws = (at, name, files) => {
+  const repo = join(at, name);
+  git(repo, "checkout", "-q", "assets-only");
+  const assets = commit(repo, files);
+  git(repo, "checkout", "-q", "main");
+  commit(repo, { "assets-only.lock": `${assets}\n` });
+};
+/** Builds the page as the workflow does. */
+const build = (at, out) => {
+  const { status, stdout, stderr } = spawnSync(process.execPath, [join(root, "tools/site.mjs"), out], { env: { ...process.env, KITS_FROM: `file://${at}/`, GITHUB_ACTIONS: "", GITHUB_STEP_SUMMARY: "" }, encoding: "utf8" });
+  return { status, said: stdout + stderr, page: status === 0 ? readFileSync(join(out, "index.html"), "utf8") : null };
+};
+const every = (page) => page.slice(page.indexOf('<details class="every"'), page.indexOf("</details>")).split("<li ").slice(1);
+const rows = (page, name) => page.slice(page.indexOf(`<section class="kit" data-kit="${name}"`)).split("</section>")[0];
+const n = 5 * SITE.length;
+
+let first; // all kits as they should be
+let at;
+before(() => {
+  at = made(join(tmp, "good"));
+  first = build(at, join(tmp, "out"));
+  assert.equal(first.status, 0, first.said);
+});
+/** The good kits once more, to do something to. */
+const another = (name) => {
+  execFileSync("cp", ["-R", at, join(tmp, name)]);
+  return join(tmp, name);
+};
 
 test("the shared pages are as they were taken", () => assert.deepEqual(changed(), []));
 
-test("every lab of every kit is in the list once", () => {
-  const list = page.slice(page.indexOf('<details class="every"'), page.indexOf("</details>"));
-  const its = [...list.matchAll(/<a href="([^"]+)"/g)].map((it) => it[1]).sort();
-  const all = kits.flatMap((kit) => known(kit.name).map((name) => address(kit.name, name).replace("https://tonyxtyan.github.io", ""))).sort();
-  assert.deepEqual(its, all);
-  assert.equal(new Set(its).size, its.length);
-  assert.ok(page.includes(`All ${all.length} labs by name`));
+test("every kit here as a submodule is on the page, and every kit on the page is here", () => {
+  const here = [...readFileSync(join(root, ".gitmodules"), "utf8").matchAll(/^\[submodule "(.+)"\]$/gm)].map((it) => it[1]).sort();
+  assert.deepEqual(kits.map(({ name }) => name).sort(), here);
+  for (const { name } of kits) assert.ok(first.page.includes(`<section class="kit" data-kit="${name}"`), name);
 });
 
-test("a kit whose labs are still to come leads to its code, and no filter leads to nothing", () => {
-  for (const kit of kits.filter(({ name }) => !known(name).length)) {
-    const row = page.slice(page.indexOf(`<section class="kit" data-kit="${kit.name}"`)).split("</section>")[0];
-    assert.match(row, /Labs are on the way/, kit.name);
-    assert.ok(row.includes(kit.code) && !row.includes(`href="${new URL(kit.site).pathname}`), kit.name);
-    assert.doesNotMatch(page, new RegExp(`name="kit" value="${kit.name}"`));
+test("every lab of every kit with a site is in the list once, with its picture", () => {
+  const its = every(first.page);
+  assert.equal(its.length, n);
+  assert.equal(new Set(its.map((it) => /<a href="([^"]+)"/.exec(it)[1])).size, n);
+  for (const it of its) assert.match(it, /<span class="picture"><img src="pictures\/\w+-\w+\.webp"/);
+  assert.ok(first.page.includes(`All ${n} labs by name`));
+  assert.ok(first.page.includes(`${(1000 * kits.length).toLocaleString("en-GB")} theorems`));
+  assert.doesNotMatch(first.page, /undefined|NaN|\[object/);
+});
+
+test("a kit's row has the labs that it features, in their order, or else its first four", () => {
+  const its = (page) => [...rows(page, "SRKit").matchAll(/<h3>SRKit (\w+)<\/h3>/g)].map((it) => it[1]);
+  assert.deepEqual(its(first.page), ["two", "one"]);
+  const kitsHere = another("featured");
+  says(kitsHere, "SRKit", (it) => { delete it.featured; });
+  assert.deepEqual(its(build(kitsHere, join(tmp, "out-featured")).page), ["one", "two", "three", "four"]);
+});
+
+test("a kit without a site leads to its code, whatever labs it has, and no filter leads to nothing", () => {
+  assert.ok(NONE.length);
+  for (const name of NONE) {
+    const row = rows(first.page, name);
+    assert.match(row, /Labs are on the way/, name);
+    assert.ok(row.includes(`https://github.com/TonyXTYan/${name}`) && !first.page.includes(`href="/${name}/`), name);
+    assert.doesNotMatch(first.page, new RegExp(`name="kit" value="${name}"`));
   }
-  assert.doesNotMatch(page, /<small>0<\/small>/);
+  assert.doesNotMatch(first.page, /<small>0<\/small>/);
 });
 
 test("links stay on this site, or go to Tony's repositories, but for the typeface of the headings", () => {
-  for (const to of links.filter((it) => !it.startsWith("https://fonts.googleapis.com/"))) assert.match(to, /^(\/|#|data:,$|https:\/\/tonyxtyan\.github\.io\/PhysicsKits\/$|https:\/\/github\.com\/TonyXTYan\/)/);
-});
-
-test("every kit here as a submodule is on the page, and every kit on the page is here", () => {
-  const here = [...read(".gitmodules").matchAll(/^\[submodule "(.+)"\]$/gm)].map((it) => it[1]).sort();
-  assert.deepEqual(kits.map(({ name }) => name).sort(), here);
-});
-
-test("every lab has a picture, those in the rows have a clip of the same name over it, and a clip waits for the page's own script", () => {
-  const list = page.slice(page.indexOf('<details class="every"'), page.indexOf("</details>")).split("<li ").slice(1);
-  for (const it of list) assert.match(it, /<span class="picture"><img[^>]* src="pictures\/[^"]+\.webp"/);
-  const rows = page.slice(page.indexOf('<main id="kits">'), page.indexOf('<details class="every"'));
-  for (const [, it] of rows.matchAll(/<img[^>]* src="([^"]+)\.webp"/g)) assert.ok(rows.includes(`src="${it}.mp4"`), it);
-  for (const it of pictures.filter((name) => name.endsWith(".mp4"))) assert.ok(pictures.includes(it.replace(".mp4", ".webp")), it);
-  for (const [clip] of page.matchAll(/<video[^>]*>/g)) assert.match(clip, / muted loop playsinline preload="none" tabindex="-1" aria-hidden="true">$/);
-  assert.match(page, /<button class="motion" type="button" hidden>/);
-});
-
-test("the pinned commit of assets-only has every picture and clip, and none there is left over", (t) => {
-  let there;
-  try {
-    there = execFileSync("git", ["ls-tree", "--name-only", read("assets-only.lock").trim(), "pictures/"], { cwd: root, stdio: ["ignore", "pipe", "ignore"] }).toString().split("\n").filter(Boolean);
-  } catch {
-    return t.skip("the pinned commit is not fetched: node tools/site.mjs OUT fetches it");
+  for (const [, to] of first.page.matchAll(/href="([^"]+)"/g)) {
+    if (!to.startsWith("https://fonts.googleapis.com/")) assert.match(to, /^(\/|#|data:,$|https:\/\/tonyxtyan\.github\.io\/PhysicsKits\/$|https:\/\/github\.com\/TonyXTYan\/)/);
   }
-  assert.deepEqual([...pictures].sort(), there.sort());
+});
+
+test("a new lab in a kit is on the page with the next build, and its larger pictures are made smaller", () => {
+  const kitsHere = another("new");
+  draws(kitsHere, "EMKit", Object.fromEntries(["dark", "light"].flatMap((when) => [[`thumbs/new-lab-${when}.webp`, film("1024x640", "large.webp")], [`thumbs/new-lab-${when}.mp4`, film("1024x640", "large.mp4")]])));
+  says(kitsHere, "EMKit", (it) => { it.labs["new-lab"] = lab("A <new> lab", { tags: ["game"], related: ["one"] }); it.featured.push("new-lab"); });
+  const { status, said, page } = build(kitsHere, join(tmp, "out-new"));
+  assert.equal(status, 0, said);
+  assert.equal(every(page).length, n + 1);
+  const line = every(page).find((it) => it.includes("new-lab"));
+  assert.match(line, /<a href="\/EMKit\/lab\/new-lab\/">/);
+  assert.ok(line.includes("A &#60;new&#62; lab") && !page.includes("<new>"));
+  for (const when of ["dark", "light"]) assert.ok(line.includes(`<img class="when-${when}" src="pictures/emkit-new-lab-${when}.webp"`) && line.includes(`<video class="when-${when}" src="pictures/emkit-new-lab-${when}.mp4"`));
+  assert.match(page, /name="kind" value="game"/);
+  assert.match(rows(page, "EMKit"), /All 6 labs/);
+  const wide = (file) => execFileSync("ffprobe", ["-v", "error", "-show_entries", "stream=width,height,r_frame_rate", "-of", "csv=p=0", join(tmp, "out-new/pictures", file)]).toString().trim();
+  assert.match(wide("emkit-new-lab-dark.webp"), /^480,300/);
+  assert.match(wide("emkit-new-lab-dark.mp4"), /^640,400,30\//);
+  for (const [clip] of page.matchAll(/<video[^>]*>/g)) assert.match(clip, / muted loop playsinline preload="none" tabindex="-1" aria-hidden="true">$/);
+  const files = [...new Set([...page.matchAll(/src="pictures\/([^"]+)"/g)].map((it) => it[1]))].sort();
+  assert.deepEqual(files, readdirSync(join(tmp, "out-new/pictures")).sort(), "every picture is there, and none is left over");
+  assert.equal(JSON.parse(readFileSync(join(tmp, "out-new/built-from.json"), "utf8")).EMKit.main, git(join(kitsHere, "EMKit"), "rev-parse", "main"));
+});
+
+test("two labs whose names differ by a stroke and a hyphen each have their own picture and clip", () => {
+  const kitsHere = another("alike"), clip = film("640x400", "small.mp4"), other = film("320x200", "other.webp"), still = film("480x300", "small.webp");
+  draws(kitsHere, "QMKit", { "xr/thumbs/demo.webp": other, "xr/thumbs/demo.mp4": clip, "thumbs/xr-demo.webp": still, "thumbs/xr-demo.mp4": clip });
+  says(kitsHere, "QMKit", (it) => { it.pictures["xr/*"] = "xr/thumbs/*"; it.labs["xr/demo"] = lab("Stroke"); it.labs["xr-demo"] = lab("Hyphen"); });
+  const { status, said, page } = build(kitsHere, join(tmp, "out-alike"));
+  assert.equal(status, 0, said);
+  const its = (title) => [...every(page).find((it) => it.includes(title)).matchAll(/src="(pictures\/[^"]+)"/g)].map((it) => it[1]);
+  assert.deepEqual(its("Stroke"), ["pictures/qmkit-xr--demo.webp", "pictures/qmkit-xr--demo.mp4"]);
+  assert.deepEqual(its("Hyphen"), ["pictures/qmkit-xr-demo.webp", "pictures/qmkit-xr-demo.mp4"]);
+  assert.deepEqual(readFileSync(join(tmp, "out-alike", its("Stroke")[0])), other);
+  assert.deepEqual(readFileSync(join(tmp, "out-alike", its("Hyphen")[0])), still);
+});
+
+test("a lab named after the dark picture of another is told, and nothing is written", () => {
+  const kitsHere = another("shade"), still = film("480x300", "small.webp");
+  draws(kitsHere, "QMKit", { "thumbs/foo-dark.webp": still, "thumbs/foo-light.webp": still });
+  says(kitsHere, "QMKit", (it) => { it.labs.foo = lab("Foo"); it.labs["foo-dark"] = lab("Dark foo"); });
+  const { status, said } = build(kitsHere, join(tmp, "out-shade"));
+  assert.equal(status, 1);
+  assert.match(said, /^QMKit: foo and foo-dark would both have the picture thumbs\/foo-dark\.webp: one of the two labs needs another name$/m);
+  assert.ok(!existsSync(join(tmp, "out-shade/index.html")));
+});
+
+test("a lab without a picture stands on the page without one, and the build says so, but a featured lab has to have it", () => {
+  const kitsHere = another("bare");
+  says(kitsHere, "GRKit", (it) => { it.labs.bare = lab("Bare"); });
+  const { status, said, page } = build(kitsHere, join(tmp, "out-bare"));
+  assert.equal(status, 0);
+  assert.match(said, /GRKit: bare has no picture at thumbs\/bare\.webp/);
+  assert.match(every(page).find((it) => it.includes("bare")), /<span class="picture"><\/span>Bare<\/a>/);
+  says(kitsHere, "GRKit", (it) => { it.featured = ["bare"]; });
+  const next = build(kitsHere, join(tmp, "out-bare-2"));
+  assert.equal(next.status, 1);
+  assert.match(next.said, /^GRKit: bare is featured, and has no picture/m);
+});
+
+test("a link from one kit's pages to a lab that another doesn't have any more is told", () => {
+  const kitsHere = another("led");
+  says(kitsHere, "QMKit", (it) => { it.labs.one.related = ["SRKit/one", "SRKit/gone"]; it.elsewhere = { "SRKit/one": "Old title", "SRKit/gone": "Gone" }; });
+  const { status, said } = build(kitsHere, join(tmp, "out-led"));
+  assert.equal(status, 0);
+  assert.match(said, /QMKit: its pages lead to SRKit\/gone, which SRKit doesn't have/);
+  assert.match(said, /QMKit: its pages call SRKit\/one "Old title", and SRKit calls it "SRKit one"/);
+});
+
+test("what is wrong in a kit stops the build with a sentence about it, and nothing is written", () => {
+  const kitsHere = another("wrong");
+  rmSync(join(kitsHere, "ThermoKit"), { recursive: true });
+  commit(join(kitsHere, "SRKit"), { "kit.json": "{ \"name\": " });
+  says(kitsHere, "GRKit", (it) => { it.labs.two.area = "Nowhere"; it.labs.two.level = "easy"; });
+  says(kitsHere, "EMKit", (it) => { it.name = "GRKit"; });
+  commit(join(kitsHere, "CMKit"), { "kit.json": null });
+  commit(join(kitsHere, "MathKit"), { "assets-only.lock": `${"0".repeat(40)}\n` });
+  const { status, said } = build(kitsHere, join(tmp, "out-wrong"));
+  assert.equal(status, 1);
+  assert.match(said, /^ThermoKit: its main could not be fetched/m);
+  assert.match(said, /^SRKit: its kit\.json can't be read/m);
+  assert.match(said, /^GRKit: in its kit\.json, two has the area "Nowhere", which is none of All$/m);
+  assert.match(said, /^GRKit: in its kit\.json, two has the level "easy"/m);
+  assert.match(said, /^EMKit: in its kit\.json, "name" has to be "EMKit"$/m);
+  assert.match(said, /^CMKit: there is no kit\.json on its main$/m);
+  assert.match(said, /^MathKit: the commit 0000000 in its assets-only\.lock could not be fetched/m);
+  assert.ok(!existsSync(join(tmp, "out-wrong/index.html")));
+});
+
+test("a file that is no picture stops the build", () => {
+  const kitsHere = another("odd");
+  draws(kitsHere, "QMKit", { "thumbs/one.webp": "<script>alert(1)</script>" });
+  const { status, said } = build(kitsHere, join(tmp, "out-odd"));
+  assert.equal(status, 1);
+  assert.match(said, /^QMKit: thumbs\/one\.webp: /m);
+  assert.ok(!existsSync(join(tmp, "out-odd/index.html")));
 });

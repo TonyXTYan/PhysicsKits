@@ -1,11 +1,15 @@
 name: Pages
 
-# Builds and checks the page of all kits, and publishes it from main. The kits' own code, here as submodules, is not fetched.
+# Builds the page of all kits from what each kit says about itself on its own main, and publishes it: when main changes here, once a night, and whenever somebody presses
+# "Run workflow" above the list of runs. So a new lab in a kit needs nothing here. No code of a kit runs: tools/kits.mjs reads its kit.json and takes its pictures, and the job that
+# can publish only gets the page. If something is wrong in a kit, the build stops and says what, and the page that is live stays.
 on:
   push:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  schedule:
+    - cron: "41 16 * * *" # in the night in Sydney, away from the full hour, when GitHub starts late
 
 permissions:
   contents: read
@@ -17,7 +21,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20
     outputs:
       index_sha: ${{ steps.site.outputs.index_sha }}
     steps:
@@ -28,6 +32,8 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
+      - name: ffmpeg, which makes the pictures smaller
+        run: command -v ffmpeg || { sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends ffmpeg; }
       - name: Build the page
         id: site
         run: |
