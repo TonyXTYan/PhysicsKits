@@ -126,12 +126,6 @@ function finder() {
     if (its.length === 1) its[0].querySelector("a").click();
   });
   summary.addEventListener("click", (e) => { if (every.classList.contains("only")) e.preventDefault(); });
-  addEventListener("keydown", (e) => {
-    if (e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.closest("input, select, textarea")) {
-      e.preventDefault();
-      q.focus();
-    }
-  });
   form.hidden = false;
   show();
 }
