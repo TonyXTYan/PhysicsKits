@@ -126,12 +126,9 @@ function finder() {
     if (its.length === 1) its[0].querySelector("a").click();
   });
   summary.addEventListener("click", (e) => { if (every.classList.contains("only")) e.preventDefault(); });
-  addEventListener("keydown", (e) => {
-    if (e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.closest("input, select, textarea")) {
-      e.preventDefault();
-      q.focus();
-    }
-  });
+  // No global single-character shortcut: an unmodified "/" would steal focus and
+  // cancel the key even while a kit/lab link has focus (WCAG 2.2 SC 2.1.4). The
+  // search box stays reachable by Tab, and filters/URL state are unchanged.
   form.hidden = false;
   show();
 }
