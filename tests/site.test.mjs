@@ -111,31 +111,37 @@ test("every lab of every kit with a site is in the list once, with its picture",
   assert.doesNotMatch(first.page, /undefined|NaN|\[object/);
 });
 
-test("the search does not steal a printable shortcut and still filters and submits", () => {
+test("the search does not steal a shortcut and shares or clears filtered results", async () => {
   const source = /<script>\((function finder\(\) \{[\s\S]*?\n\})\)\(\);<\/script>/.exec(first.page)?.[1];
   assert.ok(source, "the generated page has its finder");
-  const listeners = {}, input = {}, classes = new Set();
+  const listeners = {}, input = {}, actions = {}, classes = new Set();
   let focused = 0, cancelled = 0, opened = 0, url = "";
   const q = { value: "", focus() { focused++; } };
+  const result = { textContent: "" }, copy = { textContent: "", addEventListener: (name, callback) => { actions.copy = callback; } };
+  const reset = { addEventListener: (name, callback) => { actions.reset = callback; } };
+  const discovery = { hidden: true, querySelector: selector => ({ ".match-count": result, ".copy-link": copy, ".reset-search": reset })[selector] };
   const labs = ["Alpha", "Beta"].map(textContent => ({
     textContent, dataset: { words: textContent, level: "intro", tags: "educational", kitName: "QMKit" },
     querySelector: () => ({ click() { opened++; } })
   }));
   const summary = { textContent: "2 labs", addEventListener() {} };
   const every = {
-    querySelector: () => summary, querySelectorAll: () => labs,
+    querySelector: selector => selector === "summary" ? summary : discovery, querySelectorAll: () => labs,
     classList: { contains: name => classes.has(name), toggle: (name, on) => on ? classes.add(name) : classes.delete(name) }
   };
   const form = {
     hidden: true, elements: { q }, querySelectorAll: () => [],
     addEventListener: (name, callback) => { input[name] = callback; }, dispatchEvent() {}
   };
+  const location = { search: "?q=alpha", pathname: "/PhysicsKits/", hash: "", href: "https://example.test/PhysicsKits/?q=alpha" };
+  const clipboard = { writeText: async (text) => { url = `copied:${text}`; } };
   runInNewContext(`(${source})()`, {
     document: { querySelector: selector => selector === ".find" ? form : every, body: { classList: { toggle() {} } } },
     addEventListener: (name, callback) => { listeners[name] = callback; },
     URLSearchParams, CustomEvent: class {},
-    location: { search: "?q=alpha", pathname: "/PhysicsKits/", hash: "" },
-    history: { replaceState: (a, b, next) => { url = next; } }
+    location,
+    navigator: { clipboard },
+    history: { replaceState: (a, b, next) => { url = next; const at = new URL(next, "https://example.test"); Object.assign(location, { search: at.search, href: at.href }); } }
   });
   assert.equal(form.hidden, false);
   assert.deepEqual(labs.map(lab => lab.hidden), [false, true]);
@@ -146,8 +152,29 @@ test("the search does not steal a printable shortcut and still filters and submi
   input.input();
   assert.deepEqual(labs.map(lab => lab.hidden), [true, false]);
   assert.equal(url, "/PhysicsKits/?q=beta");
+  assert.equal(discovery.hidden, false);
+  assert.equal(summary.textContent, "Results for “beta”");
+  assert.equal(result.textContent, "Showing 1 of 2 labs.");
+  await actions.copy();
+  assert.equal(copy.textContent, "Link copied");
+  assert.equal(result.textContent, "Showing 1 of 2 labs. Link copied.");
+  assert.equal(url, "copied:https://example.test/PhysicsKits/?q=beta");
   input.submit({ preventDefault() {} });
   assert.equal(opened, 1, "the sole result still opens on submit");
+  // A delayed clipboard response must not announce that a different search has been copied.
+  const pending = actions.copy();
+  q.value = "neither";
+  input.input();
+  await pending;
+  assert.equal(copy.textContent, "Copy filtered link");
+  assert.match(result.textContent, /^No labs match/);
+  clipboard.writeText = async () => { throw Error("permission refused"); };
+  await actions.copy();
+  assert.match(result.textContent, /^No labs match.*Copy the address from your browser/);
+  actions.reset();
+  assert.equal(q.value, "");
+  assert.equal(discovery.hidden, true);
+  assert.equal(focused, 1, "clearing results returns focus to search");
 });
 
 test("a kit's row has the labs that it features, in their order, or else its first four", () => {

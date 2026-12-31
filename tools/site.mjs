@@ -59,6 +59,12 @@ const STYLE = `
 .finding .every { border-top: 0; }
 .every.only summary { list-style: none; cursor: default; }
 .every.only summary::-webkit-details-marker { display: none; }
+.discovery { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; margin: 14px 0 0; }
+.discovery[hidden] { display: none; }
+.discovery p { margin: 0 10px 0 0; color: var(--soft); font-size: 14px; }
+.every.only summary { overflow-wrap: anywhere; }
+.discovery button { min-height: 36px; padding: 0 12px; font-size: 14px; }
+.discovery button:hover { border-color: var(--soft); }
 .more h2 { font-size: 1.4rem; }
 .end { padding: 20px var(--gutter) 32px; border-top: 1px solid var(--line); }
 .end p { max-width: calc(1500px - 2 * var(--gutter)); margin: 0 auto; font-size: 15px; display: flex; flex-wrap: wrap; gap: 6px 24px; }
@@ -75,6 +81,9 @@ const STYLE = `
   .kit .card h3 { font-size: 0.95rem; }
   .every ul { columns: 1; }
   .every:not(.only) li { padding: 9px 0; border-top: 1px solid var(--line); display: flex; justify-content: space-between; gap: 12px; }
+  .discovery { align-items: stretch; }
+  .discovery p { flex-basis: 100%; }
+  .discovery button { min-height: 44px; }
   .every.only ul, [data-look="academic"] .every.only ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .every.only ul { gap: 18px 12px; }
 }`;
@@ -84,7 +93,12 @@ function finder() {
   const form = document.querySelector(".find");
   const every = document.querySelector(".every");
   const summary = every.querySelector("summary");
+  const discovery = every.querySelector(".discovery");
+  const result = discovery.querySelector(".match-count");
+  const copy = discovery.querySelector(".copy-link");
+  const reset = discovery.querySelector(".reset-search");
   const all = summary.textContent;
+  let count = "";
   const labs = [...every.querySelectorAll("li")];
   const flat = (text) => text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   const words = new Map(labs.map((it) => [it, flat(`${it.textContent} ${it.dataset.words} ${it.dataset.level} ${it.dataset.tags}`)]));
@@ -109,7 +123,12 @@ function finder() {
     if (finding !== every.classList.contains("only")) every.open = finding;
     document.body.classList.toggle("finding", finding);
     every.classList.toggle("only", finding);
-    summary.textContent = !finding ? all : n === 1 ? "1 lab" : n ? `${n} labs` : "No lab fits. Try another word, or fewer filters.";
+    const kits = on("kit");
+    summary.textContent = !finding ? all : terms.length ? `Results for “${q.value.trim()}”` : kits.length === 1 ? `${kits[0]} labs` : "Filtered labs";
+    discovery.hidden = !finding;
+    count = n ? `Showing ${n} of ${labs.length} labs.` : "No labs match. Try another word or fewer filters.";
+    result.textContent = count;
+    copy.textContent = "Copy filtered link";
     form.dispatchEvent(new CustomEvent("drawn", { detail: { labs: n } }));
   };
   const write = () => {
@@ -120,6 +139,23 @@ function finder() {
   const changed = () => { show(); write(); };
   form.addEventListener("input", changed);
   form.addEventListener("cleared", changed);
+  copy.addEventListener("click", async () => {
+    const address = location.href;
+    try {
+      await navigator.clipboard.writeText(address);
+      if (address !== location.href) return;
+      copy.textContent = "Link copied";
+      result.textContent = `${count} Link copied.`;
+    } catch {
+      if (address === location.href) result.textContent = `${count} Copy the address from your browser.`;
+    }
+  });
+  reset.addEventListener("click", () => {
+    q.value = "";
+    boxes.forEach((it) => { it.checked = false; });
+    changed();
+    q.focus();
+  });
   form.addEventListener("submit", (e) => {
     e.preventDefault();
     const its = labs.filter((it) => !it.hidden);
@@ -250,6 +286,7 @@ ${look}
 ${kits.map(row).join("\n")}
 <details class="every" id="labs">
 <summary>All ${total} labs by name</summary>
+<div class="discovery" hidden><p class="match-count" role="status" aria-live="polite" aria-atomic="true"></p><button class="copy-link" type="button">Copy filtered link</button><button class="reset-search" type="button">Clear search</button></div>
 <ul>
 ${kits.flatMap((kit) => labs(kit).map((name) => [about(kit.name, name).title, line(kit.name)(name)])).sort(([a], [b]) => a.localeCompare(b, "en")).map(([, it]) => it).join("\n")}
 </ul>
