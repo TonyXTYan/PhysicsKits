@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { runInNewContext } from "node:vm";
 import { kits } from "../tools/pages/parts.mjs";
 import { changed } from "../tools/pages/take.mjs";
 
@@ -108,6 +109,45 @@ test("every lab of every kit with a site is in the list once, with its picture",
   assert.ok(first.page.includes(`All ${n} labs by name`));
   assert.ok(first.page.includes(`${(1000 * kits.length).toLocaleString("en-GB")} theorems`));
   assert.doesNotMatch(first.page, /undefined|NaN|\[object/);
+});
+
+test("the search does not steal a printable shortcut and still filters and submits", () => {
+  const source = /<script>\((function finder\(\) \{[\s\S]*?\n\})\)\(\);<\/script>/.exec(first.page)?.[1];
+  assert.ok(source, "the generated page has its finder");
+  const listeners = {}, input = {}, classes = new Set();
+  let focused = 0, cancelled = 0, opened = 0, url = "";
+  const q = { value: "", focus() { focused++; } };
+  const labs = ["Alpha", "Beta"].map(textContent => ({
+    textContent, dataset: { words: textContent, level: "intro", tags: "educational", kitName: "QMKit" },
+    querySelector: () => ({ click() { opened++; } })
+  }));
+  const summary = { textContent: "2 labs", addEventListener() {} };
+  const every = {
+    querySelector: () => summary, querySelectorAll: () => labs,
+    classList: { contains: name => classes.has(name), toggle: (name, on) => on ? classes.add(name) : classes.delete(name) }
+  };
+  const form = {
+    hidden: true, elements: { q }, querySelectorAll: () => [],
+    addEventListener: (name, callback) => { input[name] = callback; }, dispatchEvent() {}
+  };
+  runInNewContext(`(${source})()`, {
+    document: { querySelector: selector => selector === ".find" ? form : every, body: { classList: { toggle() {} } } },
+    addEventListener: (name, callback) => { listeners[name] = callback; },
+    URLSearchParams, CustomEvent: class {},
+    location: { search: "?q=alpha", pathname: "/PhysicsKits/", hash: "" },
+    history: { replaceState: (a, b, next) => { url = next; } }
+  });
+  assert.equal(form.hidden, false);
+  assert.deepEqual(labs.map(lab => lab.hidden), [false, true]);
+  listeners.keydown?.({ key: "/", target: { closest: () => null }, preventDefault: () => { cancelled++; } });
+  assert.equal(focused, 0, "pressing / on a link must not move focus to search");
+  assert.equal(cancelled, 0, "pressing / must not cancel an unrelated key");
+  q.value = "beta";
+  input.input();
+  assert.deepEqual(labs.map(lab => lab.hidden), [true, false]);
+  assert.equal(url, "/PhysicsKits/?q=beta");
+  input.submit({ preventDefault() {} });
+  assert.equal(opened, 1, "the sole result still opens on submit");
 });
 
 test("a kit's row has the labs that it features, in their order, or else its first four", () => {
