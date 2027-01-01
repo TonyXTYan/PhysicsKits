@@ -107,38 +107,50 @@ test("every lab of every kit with a site is in the list once, with its picture",
   assert.equal(new Set(its.map((it) => /<a href="([^"]+)"/.exec(it)[1])).size, n);
   for (const it of its) assert.match(it, /<span class="picture"><img src="pictures\/\w+-\w+\.webp"/);
   assert.ok(first.page.includes(`All ${n} labs by name`));
+  for (const kit of kits.filter(({ site }) => site)) {
+    const lab = its.find((row) => row.includes(`data-kit-name="${kit.name}"`));
+    assert.ok(lab.includes(` ${kit.subject}"`), `${kit.name}: subject must be searchable`);
+  }
   assert.ok(first.page.includes(`${(1000 * kits.length).toLocaleString("en-GB")} theorems`));
   assert.doesNotMatch(first.page, /undefined|NaN|\[object/);
 });
 
-test("the search does not steal a printable shortcut and still filters and submits", () => {
+test("the search does not steal a shortcut and shares or clears filtered results", async () => {
   const source = /<script>\((function finder\(\) \{[\s\S]*?\n\})\)\(\);<\/script>/.exec(first.page)?.[1];
   assert.ok(source, "the generated page has its finder");
-  const listeners = {}, input = {}, classes = new Set();
+  const listeners = {}, input = {}, actions = {}, classes = new Set();
   let focused = 0, cancelled = 0, opened = 0, url = "";
   const q = { value: "", focus() { focused++; } };
+  const result = { textContent: "" }, copy = { textContent: "", addEventListener: (name, callback) => { actions.copy = callback; } };
+  const reset = { addEventListener: (name, callback) => { actions.reset = callback; } };
+  const discovery = { hidden: true, querySelector: selector => ({ ".match-count": result, ".copy-link": copy, ".reset-search": reset })[selector] };
   const labs = ["Alpha", "Beta"].map(textContent => ({
-    textContent, dataset: { words: textContent, level: "intro", tags: "educational", kitName: "QMKit" },
+    textContent, dataset: { words: `${textContent} ${textContent === "Alpha" ? "Special relativity" : "Quantum mechanics"}`, level: "intro", tags: "educational", kitName: "QMKit" },
     querySelector: () => ({ click() { opened++; } })
   }));
   const summary = { textContent: "2 labs", addEventListener() {} };
   const every = {
-    querySelector: () => summary, querySelectorAll: () => labs,
+    querySelector: selector => selector === "summary" ? summary : discovery, querySelectorAll: () => labs,
     classList: { contains: name => classes.has(name), toggle: (name, on) => on ? classes.add(name) : classes.delete(name) }
   };
   const form = {
     hidden: true, elements: { q }, querySelectorAll: () => [],
     addEventListener: (name, callback) => { input[name] = callback; }, dispatchEvent() {}
   };
+  const location = { search: "?q=alpha", pathname: "/PhysicsKits/", hash: "", href: "https://example.test/PhysicsKits/?q=alpha" };
+  const clipboard = { writeText: async (text) => { url = `copied:${text}`; } };
   runInNewContext(`(${source})()`, {
     document: { querySelector: selector => selector === ".find" ? form : every, body: { classList: { toggle() {} } } },
     addEventListener: (name, callback) => { listeners[name] = callback; },
     URLSearchParams, CustomEvent: class {},
-    location: { search: "?q=alpha", pathname: "/PhysicsKits/", hash: "" },
-    history: { replaceState: (a, b, next) => { url = next; } }
+    location,
+    navigator: { clipboard },
+    history: { replaceState: (a, b, next) => { url = next; const at = new URL(next, "https://example.test"); Object.assign(location, { search: at.search, href: at.href }); } }
   });
   assert.equal(form.hidden, false);
   assert.deepEqual(labs.map(lab => lab.hidden), [false, true]);
+  q.value = "special relativity"; input.input();
+  assert.deepEqual(labs.map(lab => lab.hidden), [false, true], "a subject works without knowing the kit name");
   listeners.keydown?.({ key: "/", target: { closest: () => null }, preventDefault: () => { cancelled++; } });
   assert.equal(focused, 0, "pressing / on a link must not move focus to search");
   assert.equal(cancelled, 0, "pressing / must not cancel an unrelated key");
@@ -146,8 +158,29 @@ test("the search does not steal a printable shortcut and still filters and submi
   input.input();
   assert.deepEqual(labs.map(lab => lab.hidden), [true, false]);
   assert.equal(url, "/PhysicsKits/?q=beta");
+  assert.equal(discovery.hidden, false);
+  assert.equal(summary.textContent, "Results for “beta”");
+  assert.equal(result.textContent, "Showing 1 of 2 labs.");
+  await actions.copy();
+  assert.equal(copy.textContent, "Link copied");
+  assert.equal(result.textContent, "Showing 1 of 2 labs. Link copied.");
+  assert.equal(url, "copied:https://example.test/PhysicsKits/?q=beta");
   input.submit({ preventDefault() {} });
   assert.equal(opened, 1, "the sole result still opens on submit");
+  // A delayed clipboard response must not announce that a different search has been copied.
+  const pending = actions.copy();
+  q.value = "neither";
+  input.input();
+  await pending;
+  assert.equal(copy.textContent, "Copy filtered link");
+  assert.match(result.textContent, /^No labs match/);
+  clipboard.writeText = async () => { throw Error("permission refused"); };
+  await actions.copy();
+  assert.match(result.textContent, /^No labs match.*Copy the address from your browser/);
+  actions.reset();
+  assert.equal(q.value, "");
+  assert.equal(discovery.hidden, true);
+  assert.equal(focused, 1, "clearing results returns focus to search");
 });
 
 test("a kit's row has the labs that it features, in their order, or else its first four", () => {
@@ -155,18 +188,71 @@ test("a kit's row has the labs that it features, in their order, or else its fir
   assert.deepEqual(its(first.page), ["two", "one"]);
   const kitsHere = another("featured");
   says(kitsHere, "SRKit", (it) => { delete it.featured; });
-  assert.deepEqual(its(build(kitsHere, join(tmp, "out-featured")).page), ["one", "two", "three", "four"]);
+  const featured = build(kitsHere, join(tmp, "out-featured")).page;
+  assert.deepEqual(its(featured), ["one", "two", "three", "four"]);
+  assert.doesNotMatch(featured, /\.kit li:nth-child\(4\)\s*\{\s*display: none/);
+  assert.match(featured, /\.kit ul\s*\{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); gap: 14px 10px;/);
+  assert.match(featured, /:root:not\(\[data-look="academic"\]\) \.kit \.about \{ border-inline-start:/);
+  assert.match(featured, /interactive labs across seven open-source kits/);
 });
 
-test("a kit without a site leads to its code, whatever labs it has, and no filter leads to nothing", () => {
-  assert.ok(NONE.length);
-  for (const name of NONE) {
-    const row = rows(first.page, name);
-    assert.match(row, /Labs are on the way/, name);
-    assert.ok(row.includes(`https://github.com/TonyXTYan/${name}`) && !first.page.includes(`href="/${name}/`), name);
-    assert.doesNotMatch(first.page, new RegExp(`name="kit" value="${name}"`));
+test("all published kits are linked, and an empty published kit contributes no filter", () => {
+  assert.equal(NONE.length, 0);
+  for (const name of ["CMKit", "MathKit"]) {
+    assert.match(rows(first.page, name), new RegExp(`href="/${name}/lab/one/"`));
+    assert.match(first.page, new RegExp(`name="kit" value="${name}"`));
   }
+  const empty = another("empty");
+  says(empty, "CMKit", (it) => { it.labs = {}; delete it.featured; it.soon = "More labs are on the way."; });
+  const built = build(empty, join(tmp, "out-empty"));
+  assert.equal(built.status, 0, built.said);
+  assert.match(rows(built.page, "CMKit"), /Labs are on the way/);
+  assert.doesNotMatch(built.page, /name="kit" value="CMKit"/);
+  assert.equal(every(built.page).length, n - 5);
   assert.doesNotMatch(first.page, /<small>0<\/small>/);
+});
+
+test("picture playback follows shared motion with system fallback and independent manual pause", () => {
+  const source = /<script>\((function mover\(\) \{[\s\S]*?\n\})\)\(\);<\/script>/.exec(first.page)?.[1];
+  assert.ok(source);
+  function run(initial, os) {
+    const root = { dataset: { motion: initial } }, events = {};
+    let plays = 0, pauses = 0, observe;
+    const button = { hidden: true, addEventListener(name, f) { events[name] = f; } };
+    const clip = { play() { plays++; return Promise.resolve(); }, pause() { pauses++; }, addEventListener() {}, classList: { add() {} } };
+    const device = { matches: os, addEventListener(name, f) { events.os = f; } };
+    const document = { documentElement: root, querySelector: () => button, querySelectorAll: () => [clip] };
+    runInNewContext(`(${source})()`, { document, matchMedia: () => device, IntersectionObserver: class { constructor(f) { observe = f; } observe() {} }, addEventListener: (name, f) => { events[name] = f; } });
+    return {
+      state: () => ({ moving: button.textContent === "Pause the pictures", plays, pauses }),
+      seen: () => observe([{ target: clip, isIntersecting: true }]),
+      click: () => events.click(),
+      pref(v) { root.dataset.motion = v; events["physics-kits-motion"](); },
+      os(v) { device.matches = v; events.os(); }
+    };
+  }
+  const shared = run("usual", true);
+  shared.seen();
+  assert.equal(shared.state().moving, true, "explicit usual overrides OS");
+  assert.equal(shared.state().plays, 1, "visible clip plays");
+  shared.click(); shared.pref("less"); shared.pref("usual");
+  assert.equal(shared.state().moving, false, "manual pause survives preference changes");
+  shared.click();
+  assert.equal(shared.state().moving, true);
+  shared.pref("less");
+  assert.equal(shared.state().moving, false, "a new reduction stops playback");
+  shared.click();
+  assert.equal(shared.state().moving, true, "explicit play remains available");
+  const fallback = run(undefined, true);
+  fallback.seen();
+  assert.equal(fallback.state().moving, false);
+  fallback.os(false);
+  assert.equal(fallback.state().moving, true);
+  fallback.os(true);
+  assert.equal(fallback.state().moving, false);
+});
+test("the filtered heading is constrained by its parent even for a long query", () => {
+  assert.match(first.page, /\.every summary \{[^}]*max-inline-size: 100%;[^}]*overflow-wrap: anywhere;/);
 });
 
 test("links stay on this site, or go to Tony's repositories, but for the typeface of the headings", () => {

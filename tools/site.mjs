@@ -35,11 +35,21 @@ const STYLE = `
 .checked a:hover { color: var(--ink); text-decoration: underline; }
 .links { display: flex; flex-wrap: wrap; gap: 4px 18px; }
 .kit ul { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; margin: 0; padding: 0; list-style: none; }
-.kit .card h3 { margin-top: 8px; font-size: 1.05rem; }
+.kit .card h3 { margin-top: 8px; font-size: 1.05rem; overflow-wrap: anywhere; }
+/* Modern emphasizes the kit identity and the experiments, without adding chrome to the pictures. */
+:root:not([data-look="academic"]) .top { max-width: 1500px; margin-inline: auto; }
+:root:not([data-look="academic"]) .kit { align-items: start; }
+:root:not([data-look="academic"]) .kit .about { border-inline-start: 3px solid var(--accent); padding-inline-start: 14px; }
+:root:not([data-look="academic"]) .kit h2 { font: 600 1.65rem/1.15 var(--sans); letter-spacing: -0.03em; }
+:root:not([data-look="academic"]) .kit .subject { font-weight: 550; }
+:root:not([data-look="academic"]) .kit .card h3 { font-family: var(--sans); font-weight: 550; line-height: 1.3; }
+:root:not([data-look="academic"]) .kit .card .picture { border-radius: 8px; }
+:root:not([data-look="academic"]) .kit .card:focus-visible { outline-offset: 3px; }
+
 .kit .soon { margin: 0; padding: 18px 20px; border: 1px dashed var(--edge); border-radius: var(--corner); justify-self: start; }
 /* --- every lab by name --- */
 .every, .more { max-width: 1500px; margin: 0 auto; padding: 24px var(--gutter); border-top: 1px solid var(--line); }
-.every summary { width: max-content; cursor: pointer; font: 500 1.4rem/1.3 var(--serif); }
+.every summary { width: max-content; max-inline-size: 100%; overflow-wrap: anywhere; cursor: pointer; font: 500 1.4rem/1.3 var(--serif); }
 .every ul { columns: 260px; column-gap: 32px; margin: 18px 0 0; padding: 0; list-style: none; }
 .every li { break-inside: avoid; padding: 5px 0; }
 .every li a { text-decoration: none; }
@@ -59,6 +69,12 @@ const STYLE = `
 .finding .every { border-top: 0; }
 .every.only summary { list-style: none; cursor: default; }
 .every.only summary::-webkit-details-marker { display: none; }
+.discovery { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; margin: 14px 0 0; }
+.discovery[hidden] { display: none; }
+.discovery p { margin: 0 10px 0 0; color: var(--soft); font-size: 14px; }
+.every.only summary { overflow-wrap: anywhere; }
+.discovery button { min-height: 36px; padding: 0 12px; font-size: 14px; }
+.discovery button:hover { border-color: var(--soft); }
 .more h2 { font-size: 1.4rem; }
 .end { padding: 20px var(--gutter) 32px; border-top: 1px solid var(--line); }
 .end p { max-width: calc(1500px - 2 * var(--gutter)); margin: 0 auto; font-size: 15px; display: flex; flex-wrap: wrap; gap: 6px 24px; }
@@ -69,12 +85,14 @@ const STYLE = `
 @media (pointer: coarse) { .motion { min-height: 44px; } }
 @media (max-width: 640px) {
   .motion { justify-self: start; }
-  /* Three of the four stand in one row, so that all the kits are soon seen. */
-  .kit ul { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-  .kit li:nth-child(4) { display: none; }
+  /* Show every featured lab, with readable titles and equal-width pictures on phones. */
+  .kit ul { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 10px; }
   .kit .card h3 { font-size: 0.95rem; }
   .every ul { columns: 1; }
   .every:not(.only) li { padding: 9px 0; border-top: 1px solid var(--line); display: flex; justify-content: space-between; gap: 12px; }
+  .discovery { align-items: stretch; }
+  .discovery p { flex-basis: 100%; }
+  .discovery button { min-height: 44px; }
   .every.only ul, [data-look="academic"] .every.only ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .every.only ul { gap: 18px 12px; }
 }`;
@@ -84,7 +102,12 @@ function finder() {
   const form = document.querySelector(".find");
   const every = document.querySelector(".every");
   const summary = every.querySelector("summary");
+  const discovery = every.querySelector(".discovery");
+  const result = discovery.querySelector(".match-count");
+  const copy = discovery.querySelector(".copy-link");
+  const reset = discovery.querySelector(".reset-search");
   const all = summary.textContent;
+  let count = "";
   const labs = [...every.querySelectorAll("li")];
   const flat = (text) => text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   const words = new Map(labs.map((it) => [it, flat(`${it.textContent} ${it.dataset.words} ${it.dataset.level} ${it.dataset.tags}`)]));
@@ -109,7 +132,12 @@ function finder() {
     if (finding !== every.classList.contains("only")) every.open = finding;
     document.body.classList.toggle("finding", finding);
     every.classList.toggle("only", finding);
-    summary.textContent = !finding ? all : n === 1 ? "1 lab" : n ? `${n} labs` : "No lab fits. Try another word, or fewer filters.";
+    const kits = on("kit");
+    summary.textContent = !finding ? all : terms.length ? `Results for “${q.value.trim()}”` : kits.length === 1 ? `${kits[0]} labs` : "Filtered labs";
+    discovery.hidden = !finding;
+    count = n ? `Showing ${n} of ${labs.length} labs.` : "No labs match. Try another word or fewer filters.";
+    result.textContent = count;
+    copy.textContent = "Copy filtered link";
     form.dispatchEvent(new CustomEvent("drawn", { detail: { labs: n } }));
   };
   const write = () => {
@@ -120,6 +148,23 @@ function finder() {
   const changed = () => { show(); write(); };
   form.addEventListener("input", changed);
   form.addEventListener("cleared", changed);
+  copy.addEventListener("click", async () => {
+    const address = location.href;
+    try {
+      await navigator.clipboard.writeText(address);
+      if (address !== location.href) return;
+      copy.textContent = "Link copied";
+      result.textContent = `${count} Link copied.`;
+    } catch {
+      if (address === location.href) result.textContent = `${count} Copy the address from your browser.`;
+    }
+  });
+  reset.addEventListener("click", () => {
+    q.value = "";
+    boxes.forEach((it) => { it.checked = false; });
+    changed();
+    q.focus();
+  });
   form.addEventListener("submit", (e) => {
     e.preventDefault();
     const its = labs.filter((it) => !it.hidden);
@@ -131,13 +176,14 @@ function finder() {
 }
 
 /** Runs in the page: a clip, of a kit's row or of what a search finds, is fetched and plays only while it is on screen, over a still of itself that stays where a browser will not play it.
- * Someone who asked their system for less motion gets the stills. The button is for everyone else, or to change that. */
+ * The shared View preference controls autoplay (fall back to the system on older pages). The explicit Play/Pause button still allows a deliberate choice. */
 function mover() {
   const button = document.querySelector(".motion");
   const clips = [...document.querySelectorAll(".picture video")];
   const seen = new Set();
-  const less = matchMedia("(prefers-reduced-motion: reduce)");
-  let moving = !less.matches;
+  const device = matchMedia("(prefers-reduced-motion: reduce)");
+  const less = () => document.documentElement.dataset.motion ? document.documentElement.dataset.motion === "less" : device.matches;
+  let preference = less(), manual = null, moving = !preference;
   const follow = (clip) => {
     if (moving && seen.has(clip)) clip.play().catch(() => {});
     else clip.pause();
@@ -153,13 +199,22 @@ function mover() {
     clip.addEventListener("playing", () => clip.classList.add("on"), { once: true });
     watch.observe(clip);
   }
-  const turn = () => {
-    moving = !moving;
+  const update = () => {
+    moving = manual ?? !preference;
     clips.forEach(follow);
     show();
   };
+  const turn = () => { manual = !moving; update(); };
+  const calm = () => {
+    const now = less();
+    if (now === preference) return;
+    if (now && manual === true) manual = null;
+    preference = now;
+    update();
+  };
   button.addEventListener("click", turn);
-  less.addEventListener("change", () => { if (less.matches && moving) turn(); });
+  device.addEventListener("change", calm);
+  addEventListener("physics-kits-motion", calm);
   show();
   button.hidden = false;
 }
@@ -174,7 +229,7 @@ const total = kits.reduce((n, kit) => n + labs(kit).length, 0);
 /** What the page says it is, at its top and in its description. The kits whose first labs are still to come are told apart, and move over once they have a site with a lab. */
 const [ready, started] = [true, false].map((some) => kits.filter((kit) => (labs(kit).length > 0) === some));
 const proved = kits.reduce((n, { name }) => n + (said[name].checks?.find(({ what }) => what.endsWith("in Lean"))?.n ?? 0), 0);
-const ABOUT = `${NUMBER[kits.length]} open-source kits that calculate physics and mathematics, and show it: ${total} labs that run in your browser, on quantum mechanics, relativity, electromagnetism, heat and statistical mechanics. Lean has checked ${proved.toLocaleString("en-GB")} theorems behind them.${started.length ? ` Labs for ${and(started.map((kit) => kit.name))} are on the way.` : ""}`;
+const ABOUT = `${NUMBER[kits.length]} open-source kits that calculate physics and mathematics, and show it: ${total} labs that run in your browser, on quantum mechanics, relativity, electromagnetism, heat and statistical mechanics, classical mechanics, and mathematics. Lean has checked ${proved.toLocaleString("en-GB")} theorems behind them.${started.length ? ` Labs for ${and(started.map((kit) => kit.name))} are on the way.` : ""}`;
 
 const checked = (kit) => (said[kit.name].checks?.length ? `<p class="checked">${and(said[kit.name].checks.map(({ n, what, at }) => `<a href="${kit.code}/${at}">${n.toLocaleString("en-GB")} ${safe(what)}</a>`))}</p>\n` : "");
 
@@ -206,7 +261,8 @@ ${(said[kit.name].featured ?? labs(kit).slice(0, 4)).map((name) => `<li><a class
 </section>`;
 const line = (kit) => (name) => {
   const it = about(kit, name);
-  return `<li data-kit-name="${kit}" data-level="${slug(it.level)}" data-tags="${it.tags.join(" ")}" data-words="${safe(`${name} ${it.area}`)}"><a href="${here(address(kit, name))}">${picture(kit, name)}${safe(it.title)}${it.tags.includes("webxr") ? " in a headset" : ""}</a> <span class="which">${kit}</span></li>`;
+  const subject = kits.find(({ name }) => name === kit).subject;
+  return `<li data-kit-name="${kit}" data-level="${slug(it.level)}" data-tags="${it.tags.join(" ")}" data-words="${safe(`${name} ${it.area} ${subject}`)}"><a href="${here(address(kit, name))}">${picture(kit, name)}${safe(it.title)}${it.tags.includes("webxr") ? " in a headset" : ""}</a> <span class="which">${kit}</span></li>`;
 };
 const count = (test) => kits.reduce((n, kit) => n + labs(kit).filter((name) => test(about(kit.name, name))).length, 0);
 return `<!doctype html>
@@ -231,7 +287,7 @@ ${STYLE}
 <a class="skip" href="#kits">Skip to the kits</a>
 <header class="top">
 <h1>Physics Kits</h1>
-<p>${safe(ABOUT)}</p>
+<p>${total} interactive labs across ${NUMBER[kits.length].toLowerCase()} open-source kits. Explore a subject or search for an experiment. ${proved.toLocaleString("en-GB")} theorems checked in Lean.${started.length ? ` Labs for ${safe(and(started.map((kit) => kit.name)))} are on the way.` : ""}</p>
 <button class="motion" type="button" hidden>Pause the pictures</button>
 </header>
 <div class="head bar">
@@ -250,6 +306,7 @@ ${look}
 ${kits.map(row).join("\n")}
 <details class="every" id="labs">
 <summary>All ${total} labs by name</summary>
+<div class="discovery" hidden><p class="match-count" role="status" aria-live="polite" aria-atomic="true"></p><button class="copy-link" type="button">Copy filtered link</button><button class="reset-search" type="button">Clear search</button></div>
 <ul>
 ${kits.flatMap((kit) => labs(kit).map((name) => [about(kit.name, name).title, line(kit.name)(name)])).sort(([a], [b]) => a.localeCompare(b, "en")).map(([, it]) => it).join("\n")}
 </ul>

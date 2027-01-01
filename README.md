@@ -8,7 +8,7 @@ Every lab of every kit is on one page: https://tonyxtyan.github.io/PhysicsKits/
 
 ## The kits
 
-Where each one stands, 29 December 2026. How many labs each has is on the page:
+Project status as of 29 December 2026; site links updated 1 January 2027. How many labs each has is on the page:
 
 | Kit | Subject | State | Site |
 | --- | --- | --- | --- |
@@ -17,8 +17,8 @@ Where each one stands, 29 December 2026. How many labs each has is on the page:
 | [GRKit](https://github.com/TonyXTYan/GRKit) | General relativity: black holes, light rays and what an observer sees | Early. Rust libraries and renderers, and labs | [Labs](https://tonyxtyan.github.io/GRKit/) |
 | [EMKit](https://github.com/TonyXTYan/EMKit) | Electromagnetism: waves, optics, antennas and magnetic resonance | A JavaScript library and labs | [Labs](https://tonyxtyan.github.io/EMKit/) |
 | [ThermoKit](https://github.com/TonyXTYan/ThermoKit) | Thermodynamics and statistical mechanics | Labs in one page that also works offline | [Labs](https://tonyxtyan.github.io/ThermoKit/) |
-| [CMKit](https://github.com/TonyXTYan/CMKit) | Classical mechanics: pendulums, orbits, many bodies, billiards, collisions and spinning bodies | Early. A JavaScript library, most of it in Python, Rust, Julia and the Wolfram Language too | None yet |
-| [MathKit](https://github.com/TonyXTYan/MathKit) | Mathematics, filed by subject and starting with mathematics for physics | Early. A JavaScript library, most of it in Python, Rust, Julia and the Wolfram Language too | None yet |
+| [CMKit](https://github.com/TonyXTYan/CMKit) | Classical mechanics: pendulums, orbits, many bodies, billiards, collisions and spinning bodies | Early. A JavaScript library, most of it in Python, Rust, Julia and the Wolfram Language too | [Labs](https://tonyxtyan.github.io/CMKit/) |
+| [MathKit](https://github.com/TonyXTYan/MathKit) | Mathematics, filed by subject and starting with mathematics for physics | Early. A JavaScript library, most of it in Python, Rust, Julia and the Wolfram Language too | [Labs](https://tonyxtyan.github.io/MathKit/) |
 
 Nothing is on PyPI, npm or crates.io yet. Each kit's README says how to use it.
 
