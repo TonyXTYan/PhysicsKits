@@ -204,7 +204,7 @@ const row = (kit) => `<section class="kit" data-kit="${kit.name}" aria-labelledb
 <h2 id="${kit.name}"><a href="${here(home(kit))}">${kit.name}</a></h2>
 <p class="subject">${safe(kit.subject)}</p>
 <p>${safe(said[kit.name].line)}</p>
-${checked(kit)}<p class="links">${labs(kit).length ? `<a href="${here(kit.site)}">All ${labs(kit).length} labs</a>` : ""}${docs(kit) ? ` <a href="${safe(docs(kit))}">Documentation</a>` : ""} <a href="${kit.code}">Code</a></p>
+${checked(kit)}<p class="links">${labs(kit).length ? `<a href="${here(kit.site)}">${labs(kit).length === 1 ? "Its one lab" : `All ${labs(kit).length} labs`}</a>` : ""}${docs(kit) ? ` <a href="${safe(docs(kit))}">Documentation</a>` : ""} <a href="${kit.code}">Code</a></p>
 </div>
 ${!labs(kit).length ? `<p class="soon">Labs are on the way.</p>` : `<ul>
 ${(said[kit.name].featured ?? labs(kit).slice(0, 4)).map((name) => `<li><a class="card" href="${here(address(kit.name, name))}">${picture(kit.name, name)}<h3>${safe(about(kit.name, name).title)}</h3></a></li>`).join("\n")}

@@ -116,7 +116,10 @@ test("a kit's row has the labs that it features, in their order, or else its fir
   assert.deepEqual(its(first.page), ["two", "one"]);
   const kitsHere = another("featured");
   says(kitsHere, "SRKit", (it) => { delete it.featured; });
-  assert.deepEqual(its(build(kitsHere, join(tmp, "out-featured")).page), ["one", "two", "three", "four"]);
+  says(kitsHere, "MathKit", (it) => { it.labs = { one: it.labs.one }; it.featured = ["one"]; });
+  const { page } = build(kitsHere, join(tmp, "out-featured"));
+  assert.deepEqual(its(page), ["one", "two", "three", "four"]);
+  assert.ok(rows(page, "SRKit").includes(">All 5 labs</a>") && rows(page, "MathKit").includes(">Its one lab</a>"), "and one lab is not called all of them");
 });
 
 test("a kit without a site leads to its code, whatever labs it has, and no filter leads to nothing", () => {
