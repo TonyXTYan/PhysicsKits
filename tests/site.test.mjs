@@ -2,11 +2,12 @@
 // needs a network. `node tools/site.mjs OUT` holds the real ones to the same rules.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { runInNewContext } from "node:vm";
 import { kits } from "../tools/pages/parts.mjs";
 import { changed } from "../tools/pages/take.mjs";
 
@@ -32,7 +33,7 @@ const film = (size, name) => {
   return readFileSync(to);
 };
 const lab = (title, more = {}) => ({ title, area: "All", level: "intro", tags: ["educational"], related: [], ...more });
-const SITE = kits.filter(({ site }) => site).map(({ name }) => name), NONE = kits.filter(({ site }) => !site).map(({ name }) => name);
+const SITE = kits.filter(({ site }) => site).map(({ name }) => name);
 /** What a kit says, with labs called one, two, three, four and five. */
 const told = (name) => ({
   name, line: `The line of ${name}.`, can: "It works things out.", use: "Try it.", docs: "docs/", checks: [{ n: 1000, what: "theorems proved in Lean", at: "tree/main/lean" }],
@@ -71,8 +72,8 @@ const draws = (at, name, files) => {
   commit(repo, { "assets-only.lock": `${assets}\n` });
 };
 /** Builds the page as the workflow does. */
-const build = (at, out) => {
-  const { status, stdout, stderr } = spawnSync(process.execPath, [join(root, "tools/site.mjs"), out], { env: { ...process.env, KITS_FROM: `file://${at}/`, GITHUB_ACTIONS: "", GITHUB_STEP_SUMMARY: "" }, encoding: "utf8" });
+const build = (at, out, tools = join(root, "tools")) => {
+  const { status, stdout, stderr } = spawnSync(process.execPath, [join(tools, "site.mjs"), out], { env: { ...process.env, KITS_FROM: `file://${at}/`, GITHUB_ACTIONS: "", GITHUB_STEP_SUMMARY: "" }, encoding: "utf8" });
   return { status, said: stdout + stderr, page: status === 0 ? readFileSync(join(out, "index.html"), "utf8") : null };
 };
 const every = (page) => page.slice(page.indexOf('<details class="every"'), page.indexOf("</details>")).split("<li ").slice(1);
@@ -115,18 +116,46 @@ test("a kit's row has the labs that it features, in their order, or else its fir
   assert.deepEqual(its(first.page), ["two", "one"]);
   const kitsHere = another("featured");
   says(kitsHere, "SRKit", (it) => { delete it.featured; });
-  assert.deepEqual(its(build(kitsHere, join(tmp, "out-featured")).page), ["one", "two", "three", "four"]);
+  says(kitsHere, "MathKit", (it) => { it.labs = { one: it.labs.one }; it.featured = ["one"]; });
+  const { page } = build(kitsHere, join(tmp, "out-featured"));
+  assert.deepEqual(its(page), ["one", "two", "three", "four"]);
+  assert.ok(rows(page, "SRKit").includes(">All 5 labs</a>") && rows(page, "MathKit").includes(">Its one lab</a>"), "and one lab is not called all of them");
 });
 
 test("a kit without a site leads to its code, whatever labs it has, and no filter leads to nothing", () => {
-  assert.ok(NONE.length);
-  for (const name of NONE) {
-    const row = rows(first.page, name);
-    assert.match(row, /Labs are on the way/, name);
-    assert.ok(row.includes(`https://github.com/TonyXTYan/${name}`) && !first.page.includes(`href="/${name}/`), name);
-    assert.doesNotMatch(first.page, new RegExp(`name="kit" value="${name}"`));
-  }
-  assert.doesNotMatch(first.page, /<small>0<\/small>/);
+  const tools = join(tmp, "tools-without-a-site"), name = "MathKit"; // every kit has a site now, so the build here is one whose list leaves one out
+  cpSync(join(root, "tools"), tools, { recursive: true });
+  writeFileSync(join(tools, "pages/kits.json"), JSON.stringify(kits.map(({ site, ...kit }) => (kit.name === name ? kit : { site, ...kit }))));
+  const { page, said } = build(at, join(tmp, "out-without-a-site"), tools);
+  assert.ok(page, said);
+  const row = rows(page, name);
+  assert.match(row, /Labs are on the way/);
+  assert.ok(row.includes(`https://github.com/TonyXTYan/${name}`) && !page.includes(`href="/${name}/`));
+  assert.doesNotMatch(page, new RegExp(`name="kit" value="${name}"`));
+  for (const it of [page, first.page]) assert.doesNotMatch(it, /<small>0<\/small>/);
+});
+
+test("the pictures rest for a visitor who chose less motion in the menu, or whose device asks for it", () => {
+  const script = /<script>\((function mover\(\) \{[\s\S]*?\n\})\)\(\);<\/script>/.exec(first.page)[1];
+  const opened = (motion) => {
+    const heard = {}, button = { addEventListener: (_, f) => { button.click = f; } };
+    const clip = { plays: false, play: async () => { clip.plays = true; }, pause: () => { clip.plays = false; }, addEventListener() {} };
+    const root = { dataset: { motion } };
+    runInNewContext(`(${script})()`, {
+      document: { documentElement: root, querySelector: () => button, querySelectorAll: () => [clip] },
+      addEventListener: (name, f) => { heard[name] = f; },
+      IntersectionObserver: class { constructor(f) { this.observe = (target) => f([{ target, isIntersecting: true }]); } },
+    });
+    return { button, clip, choose: (now) => { root.dataset.motion = now; heard["physics-kits-motion"](); } };
+  };
+  assert.equal(opened("less").clip.plays, false);
+  const { button, clip, choose } = opened("usual");
+  assert.equal(clip.plays, true);
+  choose("less");
+  assert.equal(clip.plays, false);
+  assert.equal(button.textContent, "Play the pictures");
+  button.click();
+  assert.equal(clip.plays, true, "the button still plays them");
 });
 
 test("links stay on this site, or go to Tony's repositories, but for the typeface of the headings", () => {

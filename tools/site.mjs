@@ -137,13 +137,13 @@ function finder() {
 }
 
 /** Runs in the page: a clip, of a kit's row or of what a search finds, is fetched and plays only while it is on screen, over a still of itself that stays where a browser will not play it.
- * Someone who asked their system for less motion gets the stills. The button is for everyone else, or to change that. */
+ * Someone who asked for less motion, on their system or in the menu, gets the stills. The button is for everyone else, or to change that. */
 function mover() {
   const button = document.querySelector(".motion");
   const clips = [...document.querySelectorAll(".picture video")];
   const seen = new Set();
-  const less = matchMedia("(prefers-reduced-motion: reduce)");
-  let moving = !less.matches;
+  const less = () => document.documentElement.dataset.motion === "less"; // by the device or by the menu: dressed() in tools/pages/parts.mjs settles it
+  let moving = !less();
   const follow = (clip) => {
     if (moving && seen.has(clip)) clip.play().catch(() => {});
     else clip.pause();
@@ -165,7 +165,7 @@ function mover() {
     show();
   };
   button.addEventListener("click", turn);
-  less.addEventListener("change", () => { if (less.matches && moving) turn(); });
+  addEventListener("physics-kits-motion", () => { if (less() && moving) turn(); });
   show();
   button.hidden = false;
 }
@@ -204,7 +204,7 @@ const row = (kit) => `<section class="kit" data-kit="${kit.name}" aria-labelledb
 <h2 id="${kit.name}"><a href="${here(home(kit))}">${kit.name}</a></h2>
 <p class="subject">${safe(kit.subject)}</p>
 <p>${safe(said[kit.name].line)}</p>
-${checked(kit)}<p class="links">${labs(kit).length ? `<a href="${here(kit.site)}">All ${labs(kit).length} labs</a>` : ""}${docs(kit) ? ` <a href="${safe(docs(kit))}">Documentation</a>` : ""} <a href="${kit.code}">Code</a></p>
+${checked(kit)}<p class="links">${labs(kit).length ? `<a href="${here(kit.site)}">${labs(kit).length === 1 ? "Its one lab" : `All ${labs(kit).length} labs`}</a>` : ""}${docs(kit) ? ` <a href="${safe(docs(kit))}">Documentation</a>` : ""} <a href="${kit.code}">Code</a></p>
 </div>
 ${!labs(kit).length ? `<p class="soon">Labs are on the way.</p>` : `<ul>
 ${(said[kit.name].featured ?? labs(kit).slice(0, 4)).map((name) => `<li><a class="card" href="${here(address(kit.name, name))}">${picture(kit.name, name)}<h3>${safe(about(kit.name, name).title)}</h3></a></li>`).join("\n")}
