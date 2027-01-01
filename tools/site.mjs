@@ -261,7 +261,8 @@ ${(said[kit.name].featured ?? labs(kit).slice(0, 4)).map((name) => `<li><a class
 </section>`;
 const line = (kit) => (name) => {
   const it = about(kit, name);
-  return `<li data-kit-name="${kit}" data-level="${slug(it.level)}" data-tags="${it.tags.join(" ")}" data-words="${safe(`${name} ${it.area}`)}"><a href="${here(address(kit, name))}">${picture(kit, name)}${safe(it.title)}${it.tags.includes("webxr") ? " in a headset" : ""}</a> <span class="which">${kit}</span></li>`;
+  const subject = kits.find(({ name }) => name === kit).subject;
+  return `<li data-kit-name="${kit}" data-level="${slug(it.level)}" data-tags="${it.tags.join(" ")}" data-words="${safe(`${name} ${it.area} ${subject}`)}"><a href="${here(address(kit, name))}">${picture(kit, name)}${safe(it.title)}${it.tags.includes("webxr") ? " in a headset" : ""}</a> <span class="which">${kit}</span></li>`;
 };
 const count = (test) => kits.reduce((n, kit) => n + labs(kit).filter((name) => test(about(kit.name, name))).length, 0);
 return `<!doctype html>

@@ -107,6 +107,10 @@ test("every lab of every kit with a site is in the list once, with its picture",
   assert.equal(new Set(its.map((it) => /<a href="([^"]+)"/.exec(it)[1])).size, n);
   for (const it of its) assert.match(it, /<span class="picture"><img src="pictures\/\w+-\w+\.webp"/);
   assert.ok(first.page.includes(`All ${n} labs by name`));
+  for (const kit of kits.filter(({ site }) => site)) {
+    const lab = its.find((row) => row.includes(`data-kit-name="${kit.name}"`));
+    assert.ok(lab.includes(` ${kit.subject}"`), `${kit.name}: subject must be searchable`);
+  }
   assert.ok(first.page.includes(`${(1000 * kits.length).toLocaleString("en-GB")} theorems`));
   assert.doesNotMatch(first.page, /undefined|NaN|\[object/);
 });
@@ -121,7 +125,7 @@ test("the search does not steal a shortcut and shares or clears filtered results
   const reset = { addEventListener: (name, callback) => { actions.reset = callback; } };
   const discovery = { hidden: true, querySelector: selector => ({ ".match-count": result, ".copy-link": copy, ".reset-search": reset })[selector] };
   const labs = ["Alpha", "Beta"].map(textContent => ({
-    textContent, dataset: { words: textContent, level: "intro", tags: "educational", kitName: "QMKit" },
+    textContent, dataset: { words: `${textContent} ${textContent === "Alpha" ? "Special relativity" : "Quantum mechanics"}`, level: "intro", tags: "educational", kitName: "QMKit" },
     querySelector: () => ({ click() { opened++; } })
   }));
   const summary = { textContent: "2 labs", addEventListener() {} };
@@ -145,6 +149,8 @@ test("the search does not steal a shortcut and shares or clears filtered results
   });
   assert.equal(form.hidden, false);
   assert.deepEqual(labs.map(lab => lab.hidden), [false, true]);
+  q.value = "special relativity"; input.input();
+  assert.deepEqual(labs.map(lab => lab.hidden), [false, true], "a subject works without knowing the kit name");
   listeners.keydown?.({ key: "/", target: { closest: () => null }, preventDefault: () => { cancelled++; } });
   assert.equal(focused, 0, "pressing / on a link must not move focus to search");
   assert.equal(cancelled, 0, "pressing / must not cancel an unrelated key");

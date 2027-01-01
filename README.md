@@ -8,7 +8,7 @@ Every lab of every kit is on one page: https://tonyxtyan.github.io/PhysicsKits/
 
 ## The kits
 
-Where each one stands, 1 January 2027. How many labs each has is on the page:
+Project status as of 29 December 2026; site links updated 1 January 2027. How many labs each has is on the page:
 
 | Kit | Subject | State | Site |
 | --- | --- | --- | --- |
