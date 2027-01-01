@@ -2,6 +2,7 @@
 // needs a network. `node tools/site.mjs OUT` holds the real ones to the same rules.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -71,10 +72,12 @@ const draws = (at, name, files) => {
   git(repo, "checkout", "-q", "main");
   commit(repo, { "assets-only.lock": `${assets}\n` });
 };
+const MARK = /\?c=[0-9a-f]{10}(?=")/g;
 /** Builds the page as the workflow does. */
 const build = (at, out, tools = join(root, "tools")) => {
   const { status, stdout, stderr } = spawnSync(process.execPath, [join(tools, "site.mjs"), out], { env: { ...process.env, KITS_FROM: `file://${at}/`, GITHUB_ACTIONS: "", GITHUB_STEP_SUMMARY: "" }, encoding: "utf8" });
-  return { status, said: stdout + stderr, page: status === 0 ? readFileSync(join(out, "index.html"), "utf8") : null };
+  const page = status === 0 ? readFileSync(join(out, "index.html"), "utf8") : null;
+  return { status, said: stdout + stderr, page: page?.replace(MARK, ""), marked: page }; // the tests name a picture without the mark of what is in it
 };
 const every = (page) => page.slice(page.indexOf('<details class="every"'), page.indexOf("</details>")).split("<li ").slice(1);
 const rows = (page, name) => page.slice(page.indexOf(`<section class="kit" data-kit="${name}"`)).split("</section>")[0];
@@ -109,6 +112,17 @@ test("every lab of every kit with a site is in the list once, with its picture",
   assert.ok(first.page.includes(`All ${n} labs by name`));
   assert.ok(first.page.includes(`${(1000 * kits.length).toLocaleString("en-GB")} theorems`));
   assert.doesNotMatch(first.page, /undefined|NaN|\[object/);
+});
+
+test("every picture has an address that changes only with it, and the page has the worker that holds them", () => {
+  const its = [...first.marked.matchAll(/ src="(pictures\/[^"]+)"/g)].map((it) => it[1]);
+  assert.ok(its.length >= n);
+  for (const it of its) {
+    const [file, mark] = it.split("?c=");
+    assert.equal(mark, createHash("sha256").update(readFileSync(join(tmp, "out", file))).digest("hex").slice(0, 10), file);
+  }
+  assert.match(first.marked, /<script data-up="">[\s\S]*serviceWorker/);
+  assert.equal(readFileSync(join(tmp, "out/sw.js"), "utf8"), readFileSync(join(root, "tools/pages/worker.js"), "utf8"));
 });
 
 test("a kit's row has the labs that it features, in their order, or else its first four", () => {
