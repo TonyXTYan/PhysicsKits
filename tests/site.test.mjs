@@ -182,7 +182,12 @@ test("a kit's row has the labs that it features, in their order, or else its fir
   assert.deepEqual(its(first.page), ["two", "one"]);
   const kitsHere = another("featured");
   says(kitsHere, "SRKit", (it) => { delete it.featured; });
-  assert.deepEqual(its(build(kitsHere, join(tmp, "out-featured")).page), ["one", "two", "three", "four"]);
+  const featured = build(kitsHere, join(tmp, "out-featured")).page;
+  assert.deepEqual(its(featured), ["one", "two", "three", "four"]);
+  assert.doesNotMatch(featured, /\.kit li:nth-child\(4\)\s*\{\s*display: none/);
+  assert.match(featured, /\.kit ul\s*\{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); gap: 14px 10px;/);
+  assert.match(featured, /:root:not\(\[data-look="academic"\]\) \.kit \.about \{ border-inline-start:/);
+  assert.match(featured, /interactive labs across seven open-source kits/);
 });
 
 test("all published kits are linked, and an empty published kit contributes no filter", () => {

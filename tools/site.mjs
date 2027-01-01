@@ -35,7 +35,17 @@ const STYLE = `
 .checked a:hover { color: var(--ink); text-decoration: underline; }
 .links { display: flex; flex-wrap: wrap; gap: 4px 18px; }
 .kit ul { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; margin: 0; padding: 0; list-style: none; }
-.kit .card h3 { margin-top: 8px; font-size: 1.05rem; }
+.kit .card h3 { margin-top: 8px; font-size: 1.05rem; overflow-wrap: anywhere; }
+/* Modern emphasizes the kit identity and the experiments, without adding chrome to the pictures. */
+:root:not([data-look="academic"]) .top { max-width: 1500px; margin-inline: auto; }
+:root:not([data-look="academic"]) .kit { align-items: start; }
+:root:not([data-look="academic"]) .kit .about { border-inline-start: 3px solid var(--accent); padding-inline-start: 14px; }
+:root:not([data-look="academic"]) .kit h2 { font: 600 1.65rem/1.15 var(--sans); letter-spacing: -0.03em; }
+:root:not([data-look="academic"]) .kit .subject { font-weight: 550; }
+:root:not([data-look="academic"]) .kit .card h3 { font-family: var(--sans); font-weight: 550; line-height: 1.3; }
+:root:not([data-look="academic"]) .kit .card .picture { border-radius: 8px; }
+:root:not([data-look="academic"]) .kit .card:focus-visible { outline-offset: 3px; }
+
 .kit .soon { margin: 0; padding: 18px 20px; border: 1px dashed var(--edge); border-radius: var(--corner); justify-self: start; }
 /* --- every lab by name --- */
 .every, .more { max-width: 1500px; margin: 0 auto; padding: 24px var(--gutter); border-top: 1px solid var(--line); }
@@ -75,9 +85,8 @@ const STYLE = `
 @media (pointer: coarse) { .motion { min-height: 44px; } }
 @media (max-width: 640px) {
   .motion { justify-self: start; }
-  /* Three of the four stand in one row, so that all the kits are soon seen. */
-  .kit ul { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-  .kit li:nth-child(4) { display: none; }
+  /* Show every featured lab, with readable titles and equal-width pictures on phones. */
+  .kit ul { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 10px; }
   .kit .card h3 { font-size: 0.95rem; }
   .every ul { columns: 1; }
   .every:not(.only) li { padding: 9px 0; border-top: 1px solid var(--line); display: flex; justify-content: space-between; gap: 12px; }
@@ -277,7 +286,7 @@ ${STYLE}
 <a class="skip" href="#kits">Skip to the kits</a>
 <header class="top">
 <h1>Physics Kits</h1>
-<p>${safe(ABOUT)}</p>
+<p>${total} interactive labs across ${NUMBER[kits.length].toLowerCase()} open-source kits. Explore a subject or search for an experiment. ${proved.toLocaleString("en-GB")} theorems checked in Lean.${started.length ? ` Labs for ${safe(and(started.map((kit) => kit.name)))} are on the way.` : ""}</p>
 <button class="motion" type="button" hidden>Pause the pictures</button>
 </header>
 <div class="head bar">
