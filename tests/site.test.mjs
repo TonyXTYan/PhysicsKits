@@ -9,6 +9,7 @@ import { dirname, join } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { runInNewContext } from "node:vm";
+import { held } from "../tools/pages/kept.mjs";
 import { kits } from "../tools/pages/parts.mjs";
 import { changed } from "../tools/pages/take.mjs";
 
@@ -114,7 +115,7 @@ test("every lab of every kit with a site is in the list once, with its picture",
   assert.doesNotMatch(first.page, /undefined|NaN|\[object/);
 });
 
-test("every picture has an address that changes only with it, and the page has the worker that holds them", () => {
+test("every picture has an address that changes only with it, and the page has the worker that holds them", async () => {
   const its = [...first.marked.matchAll(/ src="(pictures\/[^"]+)"/g)].map((it) => it[1]);
   assert.ok(its.length >= n);
   for (const it of its) {
@@ -123,6 +124,9 @@ test("every picture has an address that changes only with it, and the page has t
   }
   assert.match(first.marked, /<script data-up="">[\s\S]*serviceWorker/);
   assert.equal(readFileSync(join(tmp, "out/sw.js"), "utf8"), readFileSync(join(root, "tools/pages/worker.js"), "utf8"));
+  const { all, wrong } = await held(join(tmp, "out"));
+  assert.ok(all.length >= n);
+  assert.deepEqual(wrong, [], "the worker gives each of them again without the network");
 });
 
 test("a kit's row has the labs that it features, in their order, or else its first four", () => {
