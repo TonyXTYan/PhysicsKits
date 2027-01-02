@@ -10,6 +10,7 @@ import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gather } from "./kits.mjs";
+import { lasting } from "./pages/lasting.mjs";
 import { TAGS, LEVELS, about, address, base, css, dressed, fonts, home, kits, known, look, popup, popupScript, said, slug } from "./pages/parts.mjs";
 
 const safe = (text) => String(text).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -285,6 +286,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   }
   const text = page(made);
   writeFileSync(join(out, "index.html"), text);
+  lasting(out, { alone: true }); // a visitor fetches each picture and clip once, and after a build only those that have changed
   writeFileSync(join(out, "built-from.json"), `${JSON.stringify(made.built, null, 1)}\n`);
   for (const it of made.notes) console.log(process.env.GITHUB_ACTIONS ? `::warning::${it}` : it);
   const labs = kits.map(({ name, site }) => [name, site ? known(name).length : 0]);
